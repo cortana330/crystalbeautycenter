@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advance Booking Deposit | Crystal Beauty Center</title>
+  <meta name="description" content="Pay the fixed OMR 10 advance booking deposit for appointments with Mahva at Crystal Beauty Center.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#faf8f4">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/deposit.css">
+  <script src="/assets/js/deposit.js" defer></script>
+</head>
+<body class="deposit-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header is-scrolled">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Crystal Beauty Center — home">
+        <img src="/assets/images/logo.png" alt="Crystal Beauty Center" width="480" height="104">
+      </a>
+      <div class="header-actions">
+        <a class="btn btn--ghost btn--small" href="/">Back to salon</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="deposit-main">
+    <div class="shell deposit-shell">
+      <section class="deposit-card" aria-labelledby="deposit-title">
+        <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>For Mahva's clients</p>
+        <h1 id="deposit-title">Advance Booking <em>Deposit</em></h1>
+        <p class="deposit-lede">Secure your appointment with Mahva at Crystal Beauty Center. Your branch, service, date and time are arranged directly with Mahva on WhatsApp.</p>
+
+        <div class="deposit-amount">
+          <div class="deposit-amount__copy">
+            <span class="deposit-amount__label">Required deposit</span>
+            <span class="deposit-amount__note">Fixed for every service and branch.</span>
+          </div>
+          <span class="deposit-amount__value">OMR 10</span>
+        </div>
+
+        <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
+
+        <button class="btn btn--navy btn--large deposit-pay" type="button" data-deposit-pay>Pay OMR 10 Deposit</button>
+        <p class="deposit-status" data-deposit-status role="status" aria-live="polite" hidden></p>
+
+        <ol class="deposit-steps">
+          <li>Pay the OMR 10 deposit securely through Thawani Pay.</li>
+          <li>Send your payment receipt to Mahva on WhatsApp.</li>
+          <li>Mahva verifies the payment and confirms your appointment.</li>
+        </ol>
+
+        <p class="deposit-fineprint">Your appointment is confirmed only after Mahva verifies the payment. Paying here does not reserve a time slot by itself. Crystal Beauty Center does not see or store your card details.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-bottom">
+      <p>© <span data-year>2026</span> Crystal Beauty Center. All rights reserved.</p>
+      <p>Muscat · Sultanate of Oman</p>
+    </div>
+  </footer>
+</body>
+</html>

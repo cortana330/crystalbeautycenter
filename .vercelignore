@@ -4,6 +4,7 @@ Github PAT.txt
 .git/
 .vercel/
 node_modules/
+tests/
 .DS_Store
 Thumbs.db
 desktop.ini
