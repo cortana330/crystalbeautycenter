@@ -70,12 +70,13 @@ function readLanguage(req) {
 
 function buildSessionPayload(config, reference, language) {
   const returnBase = `${config.siteUrl}${language === "ar" ? "/ar/deposit" : "/deposit"}`;
+  const productName = language === "ar" ? "عربون حجز ماهفا" : "Mahva Booking Deposit";
   return {
     client_reference_id: reference,
     mode: "payment",
     products: [
       {
-        name: "Mahva Booking Deposit",
+        name: productName,
         quantity: 1,
         unit_amount: DEPOSIT_AMOUNT_BAISA,
       },

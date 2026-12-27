@@ -112,13 +112,13 @@ test("uses only fixed localized return URLs selected by a validated lang paramet
   const arSuccess = "https://crystalbeautycenter.com/ar/deposit?payment=success";
   const arCancel = "https://crystalbeautycenter.com/ar/deposit?payment=cancelled";
   const cases = [
-    { path: "/api/create-deposit?lang=ar", success: arSuccess, cancel: arCancel },
-    { path: "/api/create-deposit?lang=en", success: enSuccess, cancel: enCancel },
-    { path: "/api/create-deposit?lang=fr", success: enSuccess, cancel: enCancel },
-    { path: "/api/create-deposit?lang=AR", success: enSuccess, cancel: enCancel },
-    { path: "/api/create-deposit?lang=ar&redirect=https://evil.example/steal", success: arSuccess, cancel: arCancel },
-    { path: "/api/create-deposit?lang=en&success_url=https://evil.example/", success: enSuccess, cancel: enCancel },
-    { path: "/api/create-deposit", success: enSuccess, cancel: enCancel },
+    { path: "/api/create-deposit?lang=ar", success: arSuccess, cancel: arCancel, productName: "عربون حجز ماهفا" },
+    { path: "/api/create-deposit?lang=en", success: enSuccess, cancel: enCancel, productName: "Mahva Booking Deposit" },
+    { path: "/api/create-deposit?lang=fr", success: enSuccess, cancel: enCancel, productName: "Mahva Booking Deposit" },
+    { path: "/api/create-deposit?lang=AR", success: enSuccess, cancel: enCancel, productName: "Mahva Booking Deposit" },
+    { path: "/api/create-deposit?lang=ar&redirect=https://evil.example/steal", success: arSuccess, cancel: arCancel, productName: "عربون حجز ماهفا" },
+    { path: "/api/create-deposit?lang=en&success_url=https://evil.example/", success: enSuccess, cancel: enCancel, productName: "Mahva Booking Deposit" },
+    { path: "/api/create-deposit", success: enSuccess, cancel: enCancel, productName: "Mahva Booking Deposit" },
   ];
 
   try {
@@ -140,8 +140,14 @@ test("uses only fixed localized return URLs selected by a validated lang paramet
         assert.equal(upstream.cancel_url, testCase.cancel, testCase.path);
         assert.equal(upstream.mode, "payment");
         assert.deepEqual(upstream.products, [
-          { name: "Mahva Booking Deposit", quantity: 1, unit_amount: 10000 },
+          { name: testCase.productName, quantity: 1, unit_amount: 10000 },
         ]);
+        assert.ok(upstream.products[0].name.length < 40, testCase.path);
+        if (testCase.path.includes("lang=ar")) {
+          assert.equal(upstream.products[0].name, "عربون حجز ماهفا");
+        } else {
+          assert.equal(upstream.products[0].name, "Mahva Booking Deposit");
+        }
         assert.deepEqual(upstream.metadata, {
           staff: "Mahva",
           purpose: "Advance booking deposit",

@@ -40,6 +40,18 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   assert.match(arDeposit, /<html lang="ar" dir="rtl">/);
   assert.match(arDeposit, /<meta name="robots" content="noindex, follow">/);
 
+  // Arabic pages localize the language-switch description and Open Graph site name.
+  for (const html of [arHome, arDeposit]) {
+    assert.ok(html.includes('aria-label="التبديل إلى الإنجليزية"'));
+    assert.ok(!html.includes('aria-label="Switch to English"'));
+  }
+  assert.equal((arHome.match(/aria-label="التبديل إلى الإنجليزية"/g) || []).length, 2);
+  assert.ok(arHome.includes('<meta property="og:site_name" content="كريستال بيوتي سنتر">'));
+  // English pages keep their existing English labels.
+  assert.ok(enHome.includes('aria-label="Switch to Arabic"'));
+  assert.ok(enDeposit.includes('aria-label="Switch to Arabic"'));
+  assert.ok(enHome.includes('<meta property="og:site_name" content="Crystal Beauty Center">'));
+
   // Al Mouj is written الموج in Arabic (never الع الموج) in all Arabic copy and metadata.
   const readme = read("README.md");
   for (const [label, content] of [
@@ -198,6 +210,10 @@ test(
           assert.equal(await page.getAttribute("html", "lang"), "ar");
           assert.equal(await page.getAttribute("html", "dir"), "rtl");
           assert.match(await page.title(), /كريستال بيوتي سنتر/);
+          assert.equal(
+            await page.locator(".site-header .lang-switch").getAttribute("aria-label"),
+            "التبديل إلى الإنجليزية"
+          );
           assert.equal(await page.locator(".service-name").count(), 112);
           assert.ok(await page.locator("h1").isVisible());
 
@@ -311,6 +327,10 @@ test(
           assert.equal((await arWhatsappCta.textContent()).trim(), "أرسلي الإيصال عبر واتساب");
           assert.equal(await arWhatsappCta.getAttribute("href"), "https://wa.me/96871500881");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/deposit");
+          assert.equal(
+            await page.locator(".site-header .lang-switch").getAttribute("aria-label"),
+            "التبديل إلى الإنجليزية"
+          );
 
           await page.waitForTimeout(150);
           assert.equal(mock.requests.length, 0, "loading /ar/deposit must not create a session");
@@ -358,6 +378,8 @@ test(
           assert.equal((await page.locator("h1").textContent()).trim(), "Thawani mock checkout");
           assert.equal(mock.requests.length, 1);
           assert.equal(mock.requests[0].body.products[0].unit_amount, 10000);
+          assert.equal(mock.requests[0].body.products[0].name, "عربون حجز ماهفا");
+          assert.ok(mock.requests[0].body.products[0].name.length < 40);
           assert.deepEqual(apiRequests, [`${app.url}/api/create-deposit?lang=ar`]);
           assert.equal(
             mock.requests[0].body.success_url,
