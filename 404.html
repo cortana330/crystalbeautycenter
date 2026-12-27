@@ -10,7 +10,7 @@
   <link rel="icon" href="/assets/images/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400&family=Noto+Kufi+Arabic:wght@400;500&family=Noto+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/styles.css">
 </head>
 <body class="error-page">
@@ -19,7 +19,10 @@
       <a class="brand" href="/" aria-label="Crystal Beauty Center — home">
         <img src="/assets/images/logo.png" alt="Crystal Beauty Center" width="480" height="104">
       </a>
-      <a class="btn btn--navy btn--small" href="/">Back to the salon</a>
+      <div class="header-actions">
+        <a class="lang-switch" href="/ar" hreflang="ar" lang="ar" aria-label="Switch to Arabic">العربية</a>
+        <a class="btn btn--navy btn--small" href="/">Back to the salon</a>
+      </div>
     </div>
   </header>
 
@@ -32,6 +35,15 @@
         <a class="btn btn--navy" href="/">Return home</a>
         <a class="btn btn--ghost" href="https://www.instagram.com/crystalbeautycenter_/" target="_blank" rel="noopener">Book on Instagram</a>
       </div>
+
+      <section class="error-alt" lang="ar" dir="rtl" aria-labelledby="error-ar-title">
+        <h2 id="error-ar-title">هذه الصفحة لم تعد موجودة.</h2>
+        <p class="error-lede">قد يكون الرابط قديماً أو غير صحيح. خدماتنا وفروعنا ومواعيد الحجز بانتظارك في الصفحة الرئيسية.</p>
+        <div class="error-actions">
+          <a class="btn btn--navy" href="/ar">العودة إلى الرئيسية</a>
+          <a class="btn btn--ghost" href="https://www.instagram.com/crystalbeautycenter_/" target="_blank" rel="noopener">احجزي عبر إنستغرام</a>
+        </div>
+      </section>
     </div>
   </main>
 </body>

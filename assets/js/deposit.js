@@ -12,8 +12,28 @@
 
   if (!payButton) return;
 
+  const isArabic = (document.documentElement.lang || "").toLowerCase().startsWith("ar");
+  const strings = isArabic
+    ? {
+        genericError: "تعذّر بدء عملية الدفع. يرجى المحاولة مرة أخرى.",
+        starting: "جارٍ بدء الدفع الآمن…",
+        networkError: "تعذّر الوصول إلى خدمة الدفع. يرجى التحقق من اتصالك والمحاولة مرة أخرى.",
+        successNotice:
+          "شكراً لكِ. إذا أكملتِ الدفع، أرسلي الإيصال إلى كريستال بيوتي سنتر عبر واتساب. لا يتم تأكيد موعدك إلا بعد أن تتحقق كريستال بيوتي سنتر من الدفع.",
+        cancelledNotice:
+          "تم إلغاء الدفع ولم يتم خصم أي مبلغ عبر هذه الصفحة. يمكنك المحاولة مرة أخرى متى شئتِ.",
+      }
+    : {
+        genericError: "We couldn't start the payment. Please try again.",
+        starting: "Starting secure payment…",
+        networkError: "We couldn't reach the payment service. Please check your connection and try again.",
+        successNotice:
+          "Thank you. If you completed the payment, send your receipt to Crystal Beauty Center on WhatsApp. Your appointment is confirmed only after Crystal Beauty Center verifies the payment.",
+        cancelledNotice:
+          "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
+      };
+
   const defaultLabel = payButton.textContent.trim();
-  const genericError = "We couldn't start the payment. Please try again.";
 
   const setStatus = (message, tone) => {
     if (!status) return;
@@ -38,9 +58,7 @@
     notice.hidden = false;
     notice.dataset.tone = paymentState;
     notice.textContent =
-      paymentState === "success"
-        ? "Thank you. If you completed the payment, send your receipt to Mahva on WhatsApp. Your appointment is confirmed only after Mahva verifies the payment."
-        : "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.";
+      paymentState === "success" ? strings.successNotice : strings.cancelledNotice;
   }
 
   let pending = false;
@@ -50,7 +68,7 @@
     pending = true;
     payButton.disabled = true;
     payButton.setAttribute("aria-busy", "true");
-    payButton.textContent = "Starting secure payment…";
+    payButton.textContent = strings.starting;
     setStatus("", "");
 
     let response;
@@ -68,10 +86,7 @@
     } catch (error) {
       pending = false;
       resetButton();
-      setStatus(
-        "We couldn't reach the payment service. Please check your connection and try again.",
-        "error"
-      );
+      setStatus(strings.networkError, "error");
       return;
     }
 
@@ -85,10 +100,8 @@
     if (!response.ok || !data || typeof data.checkoutUrl !== "string") {
       pending = false;
       resetButton();
-      setStatus(
-        data && typeof data.error === "string" && data.error ? data.error : genericError,
-        "error"
-      );
+      const serverError = !isArabic && data && typeof data.error === "string" && data.error ? data.error : "";
+      setStatus(serverError || strings.genericError, "error");
       return;
     }
 
@@ -105,7 +118,7 @@
     ) {
       pending = false;
       resetButton();
-      setStatus(genericError, "error");
+      setStatus(strings.genericError, "error");
       return;
     }
 

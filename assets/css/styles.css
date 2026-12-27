@@ -452,6 +452,28 @@ h3 {
   flex: none;
 }
 
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--navy);
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.lang-switch:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
 .menu-toggle {
   display: none;
   align-items: center;
@@ -1654,6 +1676,28 @@ h3 {
   margin-top: 34px;
 }
 
+.error-alt {
+  max-width: 52ch;
+  margin: 56px auto 0;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+  font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  line-height: 1.8;
+}
+
+.error-alt h2 {
+  margin-bottom: 16px;
+  font-family: "Noto Kufi Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.error-alt .error-lede {
+  font-family: inherit;
+}
+
 /* --------------------------------------------------------------------------
    Entrance animation (hero only — page content never depends on JS to show)
    -------------------------------------------------------------------------- */
@@ -1882,6 +1926,29 @@ h3 {
 
   .header-actions .btn--navy {
     display: none;
+  }
+
+  .header-inner {
+    gap: 8px;
+  }
+
+  .brand img {
+    width: 126px;
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .lang-switch {
+    padding: 0 3px;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+  }
+
+  .menu-toggle {
+    gap: 6px;
+    padding: 10px 2px;
   }
 
   .hero-copy {

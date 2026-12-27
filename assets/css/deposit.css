@@ -159,6 +159,20 @@
   line-height: 1.7;
 }
 
+.deposit-whatsapp {
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: color 0.2s var(--ease), text-decoration-color 0.2s var(--ease);
+}
+
+.deposit-whatsapp:hover {
+  color: var(--navy);
+  text-decoration-color: var(--navy);
+}
+
 @media (max-width: 520px) {
   .deposit-amount {
     grid-template-columns: 1fr;
@@ -175,15 +189,45 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 520px) {
   .deposit-page .brand img {
-    width: 120px;
+    width: 108px;
+  }
+
+  .deposit-page .header-inner {
+    gap: 8px;
+  }
+
+  .deposit-page .header-actions {
+    gap: 4px;
   }
 
   .deposit-page .header-actions .btn {
-    padding: 11px 14px;
-    font-size: 0.58rem;
-    letter-spacing: 0.1em;
+    padding: 11px 12px;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+  }
+
+  .deposit-page .lang-switch {
+    padding: 0 2px;
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-width: 360px) {
+  .deposit-page .brand img {
+    width: 92px;
+  }
+
+  .deposit-page .header-actions .btn {
+    padding: 10px 9px;
+    font-size: 0.55rem;
+    letter-spacing: 0.04em;
+  }
+
+  .deposit-page .header-actions .btn svg {
+    display: none;
   }
 
   .deposit-card {

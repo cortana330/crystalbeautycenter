@@ -3,6 +3,18 @@
   "use strict";
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isArabic = (document.documentElement.lang || "").toLowerCase().startsWith("ar");
+  const strings = isArabic
+    ? {
+        menu: "القائمة",
+        closeMenu: "إغلاق القائمة",
+        tabStatus: (name) => `تم عرض خدمات ${name}.`,
+      }
+    : {
+        menu: "Menu",
+        closeMenu: "Close menu",
+        tabStatus: (name) => `${name} services shown.`,
+      };
 
   /* ------------------------------------------------------------------ *
    * Header state
@@ -32,6 +44,7 @@
       document.querySelector(".skip-link"),
       document.querySelector(".site-header .brand"),
       document.querySelector(".primary-nav"),
+      document.querySelector(".header-actions .lang-switch"),
       document.querySelector(".header-actions .btn"),
     ].filter(Boolean);
 
@@ -57,7 +70,7 @@
     };
 
     const setLabel = (open) => {
-      if (menuLabel) menuLabel.textContent = open ? "Close menu" : "Menu";
+      if (menuLabel) menuLabel.textContent = open ? strings.closeMenu : strings.menu;
     };
 
     const openMenu = () => {
@@ -179,7 +192,7 @@
         });
       }
       if (announce && status) {
-        status.textContent = `${tab.textContent.trim()} services shown.`;
+        status.textContent = strings.tabStatus(tab.textContent.trim());
       }
     };
 
@@ -188,13 +201,15 @@
       return tabs.find((tab) => tab.id === `tab-${hash}`);
     };
 
+    const arrowStep = isArabic ? -1 : 1;
+
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => activateTab(tab, { announce: true, updateHash: true }));
       tab.addEventListener("keydown", (event) => {
         const index = tabs.indexOf(tab);
         let next = null;
-        if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
-        if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+        if (event.key === "ArrowRight") next = tabs[(index + arrowStep + tabs.length) % tabs.length];
+        if (event.key === "ArrowLeft") next = tabs[(index - arrowStep + tabs.length) % tabs.length];
         if (event.key === "Home") next = tabs[0];
         if (event.key === "End") next = tabs[tabs.length - 1];
 
@@ -290,14 +305,16 @@
       if (event.target === lightbox) closeLightbox();
     });
 
+    const lightboxStep = isArabic ? -1 : 1;
+
     lightbox.addEventListener("keydown", (event) => {
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        showSlide(currentIndex - 1);
+        showSlide(currentIndex - lightboxStep);
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        showSlide(currentIndex + 1);
+        showSlide(currentIndex + lightboxStep);
       }
     });
 

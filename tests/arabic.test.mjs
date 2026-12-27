@@ -1,0 +1,339 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import {
+  TEST_PUBLIC,
+  TEST_SECRET,
+  repoRoot,
+  startAppServer,
+  startMockThawani,
+  withEnv,
+} from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+
+let chromium = null;
+try {
+  chromium = require(process.env.PLAYWRIGHT_PATH || "playwright").chromium;
+} catch {
+  chromium = null;
+}
+
+const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), "utf8");
+const serviceNames = (html) =>
+  [...html.matchAll(/<span class="service-name">([^<]+)<\/span>/g)].map((match) => match[1].trim());
+const jsonLd = (html) => html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+
+test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy", () => {
+  const arHome = read("ar.html");
+  const arDeposit = read("ar/deposit.html");
+  const enHome = read("index.html");
+  const enDeposit = read("deposit.html");
+  const notFound = read("404.html");
+  const sitemap = read("sitemap.xml");
+  const vercel = JSON.parse(read("vercel.json"));
+
+  assert.match(arHome, /<html lang="ar" dir="rtl">/);
+  assert.match(arDeposit, /<html lang="ar" dir="rtl">/);
+  assert.match(arDeposit, /<meta name="robots" content="noindex, follow">/);
+
+  // Both homepages list exactly the same 112 services, with no prices or qualifiers.
+  const enNames = serviceNames(enHome);
+  const arNames = serviceNames(arHome);
+  assert.equal(enNames.length, 112);
+  assert.equal(arNames.length, 112);
+  for (const name of [...enNames, ...arNames]) {
+    assert.ok(name.length > 0);
+    assert.ok(!/OMR|ر\.ع|\$|SAR|AED|درهم|ريال/i.test(name), `service name must not contain a price: ${name}`);
+    assert.ok(!/\d/.test(name), `service name must not contain a number or duration: ${name}`);
+  }
+
+  // No English interface text left in the Arabic service menu or main copy.
+  const arHomeVisible = arHome.replace(/<script[\s\S]*?<\/script>/g, "");
+  for (const untranslated of [
+    "Explore services",
+    "Book on Instagram",
+    "View hair services",
+    "Bridal beauty",
+    "Required deposit",
+    "Back to salon",
+    "Pay OMR 10 Deposit",
+    "Send your payment receipt",
+    "services shown",
+    "Fixed for every service",
+  ]) {
+    assert.ok(!arHomeVisible.includes(untranslated), `Arabic homepage should not contain: ${untranslated}`);
+    assert.ok(!arDeposit.includes(untranslated), `Arabic deposit page should not contain: ${untranslated}`);
+  }
+
+  // One CSP hash covers both homepages because the JSON-LD bytes are identical.
+  assert.equal(jsonLd(arHome), jsonLd(enHome));
+  const csp = vercel.headers
+    .find((entry) => entry.source === "/(.*)")
+    .headers.find((header) => header.key === "Content-Security-Policy").value;
+  const hash = "sha256-" + crypto.createHash("sha256").update(jsonLd(arHome)).digest("base64");
+  assert.ok(csp.includes(`'${hash}'`), "CSP must include the JSON-LD hash");
+
+  // Language switch and hreflang round-trips.
+  assert.match(enHome, /<link rel="alternate" hreflang="ar" href="https:\/\/crystalbeautycenter\.com\/ar">/);
+  assert.match(arHome, /<link rel="alternate" hreflang="en" href="https:\/\/crystalbeautycenter\.com\/">/);
+  assert.match(arHome, /<link rel="canonical" href="https:\/\/crystalbeautycenter\.com\/ar">/);
+  assert.match(enHome, /class="lang-switch" href="\/ar" hreflang="ar" lang="ar"/);
+  assert.match(arHome, /class="lang-switch" href="\/" hreflang="en" lang="en"/);
+  assert.match(enDeposit, /class="lang-switch" href="\/ar\/deposit" hreflang="ar" lang="ar"/);
+  assert.match(arDeposit, /class="lang-switch" href="\/deposit" hreflang="en" lang="en"/);
+  assert.equal((enHome.match(/href="\/deposit"/g) || []).length, 0, "homepage must not link /deposit");
+  assert.equal((arHome.match(/href="\/ar\/deposit"/g) || []).length, 0, "Arabic homepage must not link /ar/deposit");
+
+  // Deposit copy changes and WhatsApp receipt link on both languages.
+  for (const html of [enDeposit, arDeposit]) {
+    assert.ok(html.includes('href="https://wa.me/96871500881"'));
+    assert.ok(html.includes('rel="noopener"'));
+    assert.ok(!html.includes("opens in a new tab"));
+    assert.ok(!html.includes("Fixed for every service and branch."));
+    assert.ok(!html.includes("Your branch, service, date and time are arranged directly with Mahva on WhatsApp."));
+  }
+  assert.ok(enDeposit.includes("Crystal Beauty Center verifies the payment"));
+  assert.ok(!enDeposit.includes("Mahva verifies"));
+  assert.ok(arDeposit.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
+  assert.ok(arDeposit.includes("كريستال بيوتي سنتر"));
+  assert.ok(arDeposit.includes("ماهفا"));
+  assert.ok(!arDeposit.includes("Mahva"));
+  assert.ok(!arDeposit.includes("Crystal Beauty Center"));
+
+  // Sitemap has both public homepages and no deposit pages.
+  assert.ok(sitemap.includes("<loc>https://crystalbeautycenter.com/</loc>"));
+  assert.ok(sitemap.includes("<loc>https://crystalbeautycenter.com/ar</loc>"));
+  assert.ok(!sitemap.includes("/deposit"));
+
+  // Bilingual 404.
+  assert.ok(notFound.includes('lang="ar" dir="rtl"'));
+  assert.ok(notFound.includes('href="/ar"'));
+});
+
+test(
+  "Arabic homepage and deposit page: RTL layout, interactions, language switch and localized payment",
+  { skip: chromium ? false : "Playwright is not installed" },
+  async () => {
+    const mock = await startMockThawani();
+    const app = await startAppServer();
+    let browser = null;
+
+    try {
+      await withEnv(
+        {
+          THAWANI_SECRET_KEY: TEST_SECRET,
+          THAWANI_PUBLIC_KEY: TEST_PUBLIC,
+          THAWANI_API_BASE: mock.url,
+          THAWANI_CHECKOUT_BASE: `${mock.url}/checkout`,
+          SITE_URL: undefined,
+        },
+        async () => {
+          browser = await chromium.launch({
+            headless: true,
+            ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+              ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+              : {}),
+          });
+          const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+          await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
+            route.fulfill({ status: 200, contentType: "text/css", body: "" })
+          );
+
+          const page = await context.newPage();
+          const problems = [];
+          page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+          page.on("console", (message) => {
+            if (message.type() === "error") problems.push(`console: ${message.text()}`);
+          });
+          page.on("requestfailed", (request) => {
+            if (request.url().startsWith(app.url)) problems.push(`requestfailed: ${request.url()}`);
+          });
+
+          const assertNoOverflow = async (label) => {
+            const metrics = await page.evaluate(() => ({
+              scrollWidth: document.documentElement.scrollWidth,
+              innerWidth: window.innerWidth,
+            }));
+            assert.ok(
+              metrics.scrollWidth <= metrics.innerWidth,
+              `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.innerWidth})`
+            );
+          };
+
+          /* Arabic homepage at desktop. */
+          const response = await page.goto(`${app.url}/ar`, { waitUntil: "load" });
+          assert.equal(response.status(), 200);
+          assert.ok(response.headers()["content-security-policy"]?.includes("sha256-"));
+          assert.equal(await page.getAttribute("html", "lang"), "ar");
+          assert.equal(await page.getAttribute("html", "dir"), "rtl");
+          assert.match(await page.title(), /كريستال بيوتي سنتر/);
+          assert.equal(await page.locator(".service-name").count(), 112);
+          assert.ok(await page.locator("h1").isVisible());
+
+          const arBodyText = await page.locator("body").innerText();
+          assert.ok(arBodyText.includes("جمال، في كل تفصيلة."));
+          assert.ok(arBodyText.includes("الخوير"));
+          assert.ok(arBodyText.includes("الع الموج"));
+          assert.ok(!/Explore services|Book on Instagram|View hair services|services shown/i.test(arBodyText));
+          assert.equal(await page.locator('a[href="/"]').first().getAttribute("href"), "/");
+
+          /* Tabs: click, status announcement in Arabic, RTL arrow keys, deep links. */
+          await page.locator("#tab-nails").click();
+          assert.equal(await page.locator("#tab-nails").getAttribute("aria-selected"), "true");
+          assert.equal(await page.locator("#panel-nails").isVisible(), true);
+          assert.equal(await page.locator("#panel-hair").isVisible(), false);
+          assert.match(await page.locator("[data-tab-status]").textContent(), /تم عرض خدمات/);
+          assert.equal(new URL(page.url()).hash, "#nails");
+
+          await page.locator("#tab-nails").focus();
+          await page.keyboard.press("ArrowLeft");
+          assert.equal(await page.locator("#tab-facials").getAttribute("aria-selected"), "true");
+          await page.keyboard.press("ArrowRight");
+          assert.equal(await page.locator("#tab-nails").getAttribute("aria-selected"), "true");
+
+          /* Service card jump and deep link hash. */
+          await page.locator('[data-open-tab="hair"]').click();
+          await page.waitForTimeout(500);
+          assert.equal(await page.locator("#tab-hair").getAttribute("aria-selected"), "true");
+          await page.goto(`${app.url}/ar#facials`, { waitUntil: "load" });
+          assert.equal(await page.locator("#tab-facials").getAttribute("aria-selected"), "true");
+          assert.equal(await page.locator("#panel-facials").isVisible(), true);
+
+          /* Gallery lightbox in Arabic. */
+          await page.locator("[data-gallery-item]").first().click();
+          assert.equal(await page.locator("[data-lightbox]").isVisible(), true);
+          assert.match(await page.locator("[data-lightbox-caption]").textContent(), /جمال العروس/);
+          await page.keyboard.press("Escape");
+          assert.equal(await page.locator("[data-lightbox]").isVisible(), false);
+
+          /* Language switch round-trip: /ar -> / -> /ar. */
+          await page.locator(".site-header .lang-switch").click();
+          await page.waitForURL((url) => url.pathname === "/");
+          assert.equal(await page.getAttribute("html", "lang"), "en");
+          await page.locator(".site-header .lang-switch").click();
+          await page.waitForURL((url) => url.pathname === "/ar");
+          assert.equal(await page.getAttribute("html", "lang"), "ar");
+
+          /* Responsive: no horizontal overflow at all target widths (Arabic + English). */
+          for (const width of [1440, 768, 390, 320]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const route of ["/ar", "/ar/deposit", "/", "/deposit"]) {
+              await page.goto(`${app.url}${route}`, { waitUntil: "load" });
+              await assertNoOverflow(`${route} at ${width}px`);
+            }
+          }
+
+          /* Mobile menu in Arabic at 390px: labels, Escape, focus return, language link. */
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.goto(`${app.url}/ar`, { waitUntil: "load" });
+          const toggle = page.locator("[data-menu-toggle]");
+          const label = toggle.locator(".menu-toggle__label");
+          assert.equal((await label.textContent()).trim(), "القائمة");
+          await toggle.click();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          assert.equal(await page.locator("[data-mobile-menu]").isVisible(), true);
+          assert.equal((await label.textContent()).trim(), "إغلاق القائمة");
+          assert.equal(await page.locator('[data-mobile-menu] a[hreflang="en"]').getAttribute("href"), "/");
+          await page.keyboard.press("Escape");
+          assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+          assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-menu-toggle")), true);
+          await assertNoOverflow("Arabic menu closed at 390px");
+
+          /* Arabic deposit page: fixed flow, no inputs, WhatsApp link, localized notices. */
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await page.goto(`${app.url}/ar/deposit`, { waitUntil: "load" });
+          assert.match(await page.title(), /كريستال بيوتي سنتر/);
+          assert.equal(await page.locator("input, select, textarea, form").count(), 0);
+          const depositText = await page.locator("body").innerText();
+          for (const expected of [
+            "لعميلات ماهفا",
+            "المبلغ المطلوب دفعه مقدماً",
+            "10 ر.ع.",
+            "كريستال بيوتي سنتر",
+            "ماهفا",
+            "ادفع مبلغ 10 ر.ع. مقدماً",
+          ]) {
+            assert.ok(depositText.includes(expected), `Arabic deposit page should mention: ${expected}`);
+          }
+          assert.ok(!depositText.includes("Mahva"));
+          assert.ok(!depositText.includes("Crystal Beauty Center"));
+          assert.ok(!depositText.includes("Fixed for every service"));
+          const arWhatsapp = page.locator('a[href="https://wa.me/96871500881"]');
+          assert.equal(await arWhatsapp.count(), 1);
+          assert.ok(await arWhatsapp.isVisible());
+          assert.equal(await arWhatsapp.getAttribute("target"), "_blank");
+          assert.equal(await arWhatsapp.getAttribute("rel"), "noopener");
+          assert.match((await arWhatsapp.textContent()).trim(), /\+968 7150 0881/);
+          assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/deposit");
+
+          await page.waitForTimeout(150);
+          assert.equal(mock.requests.length, 0, "loading /ar/deposit must not create a session");
+
+          const arNotice = page.locator("[data-deposit-notice]");
+          await page.goto(`${app.url}/ar/deposit?payment=success`, { waitUntil: "load" });
+          await arNotice.waitFor({ state: "visible" });
+          const arSuccess = (await arNotice.textContent()).trim();
+          assert.match(arSuccess, /كريستال بيوتي سنتر/);
+          assert.match(arSuccess, /واتساب/);
+          assert.ok(!/[A-Za-z]{4,}/.test(arSuccess), `Arabic success notice must not contain English prose: ${arSuccess}`);
+          assert.ok(!/Mahva|Crystal Beauty Center/.test(arSuccess));
+
+          await page.goto(`${app.url}/ar/deposit?payment=cancelled`, { waitUntil: "load" });
+          await arNotice.waitFor({ state: "visible" });
+          const arCancelled = (await arNotice.textContent()).trim();
+          assert.match(arCancelled, /تم إلغاء الدفع/);
+          assert.ok(!/[A-Za-z]{4,}/.test(arCancelled), `Arabic cancelled notice must not contain English prose: ${arCancelled}`);
+
+          /* Arabic pay button uses localized loading text and the same mocked checkout. */
+          mock.setResponder(async () => ({
+            delayMs: 400,
+            status: 200,
+            body: { success: true, code: 2004, data: { session_id: "sess_ar_123" } },
+          }));
+          await page.goto(`${app.url}/ar/deposit`, { waitUntil: "load" });
+          const payButton = page.locator("[data-deposit-pay]");
+          await payButton.scrollIntoViewIfNeeded();
+          const box = await payButton.boundingBox();
+          assert.ok(box);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          await page.waitForFunction(() => {
+            const button = document.querySelector("[data-deposit-pay]");
+            return Boolean(button && button.disabled);
+          });
+          assert.equal((await payButton.textContent()).trim(), "جارٍ بدء الدفع الآمن…");
+          assert.equal(await payButton.getAttribute("aria-busy"), "true");
+          const expectedCheckout = `${mock.url}/checkout/pay/sess_ar_123?key=${TEST_PUBLIC}`;
+          await page.waitForURL((url) => url.href === expectedCheckout);
+          await page.waitForLoadState("load");
+          assert.equal((await page.locator("h1").textContent()).trim(), "Thawani mock checkout");
+          assert.equal(mock.requests.length, 1);
+          assert.equal(mock.requests[0].body.products[0].unit_amount, 10000);
+
+          /* Arabic 404 experience and English deposit still work. */
+          await page.goto(`${app.url}/404`, { waitUntil: "load" });
+          assert.ok(await page.locator(".error-alt[lang='ar'][dir='rtl']").isVisible());
+          assert.ok((await page.locator(".error-alt").innerText()).includes("العودة إلى الرئيسية"));
+
+          await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
+          assert.equal(await page.getAttribute("html", "lang"), "en");
+          assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/ar/deposit");
+          assert.equal(await page.locator('a[href="https://wa.me/96871500881"]').count(), 1);
+          assert.equal(await page.locator('a[href="/ar/deposit"]').count(), 1);
+          await page.locator(".site-header .lang-switch").click();
+          await page.waitForURL((url) => url.pathname === "/ar/deposit");
+          assert.equal(await page.getAttribute("html", "lang"), "ar");
+
+          assert.deepEqual(problems, [], `browser reported problems:\n${problems.join("\n")}`);
+        }
+      );
+    } finally {
+      if (browser) await browser.close();
+      await app.close();
+      await mock.close();
+    }
+  }
+);

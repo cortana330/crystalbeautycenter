@@ -107,15 +107,36 @@ test(
             "For Mahva's clients",
             "Required deposit",
             "OMR 10",
-            "arranged directly with Mahva on WhatsApp",
             "Pay OMR 10 Deposit",
-            "Send your payment receipt to Mahva on WhatsApp",
-            "Mahva verifies the payment and confirms your appointment",
-            "confirmed only after Mahva verifies the payment",
+            "Send your payment receipt to Crystal Beauty Center on WhatsApp",
+            "Crystal Beauty Center verifies the payment and confirms your appointment",
+            "confirmed only after Crystal Beauty Center verifies the payment",
           ]) {
             assert.ok(bodyText.includes(expected), `page should mention: ${expected}`);
           }
-          assert.ok(!/wa\.me|whatsapp:\/\//i.test(await page.content()), "no invented WhatsApp link");
+          for (const removed of [
+            "Fixed for every service and branch.",
+            "Your branch, service, date and time are arranged directly with Mahva on WhatsApp.",
+            "Mahva verifies the payment",
+            "Send your payment receipt to Mahva on WhatsApp",
+          ]) {
+            assert.ok(!bodyText.includes(removed), `page must not mention: ${removed}`);
+          }
+
+          const whatsapp = page.locator('a[href="https://wa.me/96871500881"]');
+          assert.equal(await whatsapp.count(), 1, "deposit page should have one WhatsApp receipt link");
+          assert.ok(await whatsapp.isVisible(), "WhatsApp link should be visible");
+          assert.equal(await whatsapp.getAttribute("target"), "_blank");
+          assert.equal(await whatsapp.getAttribute("rel"), "noopener");
+          assert.match((await whatsapp.textContent()).trim(), /\+968 7150 0881/);
+          assert.equal(
+            await page.locator('a[href^="/ar/deposit"]').getAttribute("href"),
+            "/ar/deposit"
+          );
+          assert.equal(
+            await page.locator('link[rel="alternate"][hreflang="ar"]').getAttribute("href"),
+            "https://crystalbeautycenter.com/ar/deposit"
+          );
 
           await page.waitForTimeout(150);
           assert.equal(mock.requests.length, 0, "loading /deposit must not create a session");
@@ -132,8 +153,8 @@ test(
           await page.goto(`${app.url}/deposit?payment=success`, { waitUntil: "load" });
           await notice.waitFor({ state: "visible" });
           const successText = (await notice.textContent()).trim();
-          assert.match(successText, /send your receipt to Mahva on WhatsApp/i);
-          assert.match(successText, /confirmed only after Mahva verifies the payment/i);
+          assert.match(successText, /send your receipt to Crystal Beauty Center on WhatsApp/i);
+          assert.match(successText, /confirmed only after Crystal Beauty Center verifies the payment/i);
           assert.ok(
             !/successful|payment (?:was |has been )?(?:received|confirmed|verified)/i.test(successText),
             `success return notice must not claim payment is verified: ${successText}`

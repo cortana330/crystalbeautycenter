@@ -85,6 +85,12 @@ export async function startMockThawani() {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/favicon.ico") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
     if (req.method === "GET" && url.pathname.startsWith("/checkout/pay/")) {
       checkoutRequests.push({ url: req.url, headers: req.headers });
       res.statusCode = 200;
@@ -146,6 +152,9 @@ export async function startAppServer() {
   const staticFiles = new Map([
     ["/", "index.html"],
     ["/deposit", "deposit.html"],
+    ["/ar", "ar.html"],
+    ["/ar/deposit", "ar/deposit.html"],
+    ["/404", "404.html"],
   ]);
 
   const server = http.createServer(async (req, res) => {

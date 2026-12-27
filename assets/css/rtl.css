@@ -1,0 +1,568 @@
+/* Crystal Beauty Center — Arabic (RTL) overrides
+   Loaded after styles.css and deposit.css on Arabic pages only. */
+
+html[dir="rtl"] {
+  --serif: "Noto Kufi Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --sans: "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+}
+
+html[dir="rtl"] body {
+  font-family: var(--sans);
+  line-height: 1.8;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] h1 {
+  font-size: clamp(2.6rem, 5.6vw, 4.8rem);
+  line-height: 1.3;
+}
+
+html[dir="rtl"] h1 em {
+  font-style: normal;
+  font-weight: 400;
+}
+
+html[dir="rtl"] h2 {
+  font-size: clamp(1.9rem, 3.8vw, 3.2rem);
+  line-height: 1.4;
+}
+
+html[dir="rtl"] :where(
+  body,
+  .eyebrow,
+  .btn,
+  .text-link,
+  .primary-nav a,
+  .menu-toggle__label,
+  .mobile-menu__note,
+  .hero-note,
+  .hero-caption,
+  .service-strip span:not(.diamond),
+  .image-caption,
+  .tab,
+  .service-group h3,
+  .card-index,
+  .gallery-item__label,
+  .branch-card__place,
+  .branch-details__label,
+  .booking-note,
+  .footer-nav h2,
+  .footer-contact h2,
+  .footer-bottom p,
+  .lang-switch,
+  .deposit-amount__label
+) {
+  letter-spacing: 0;
+}
+
+/* Header / language switch */
+html[dir="rtl"] .brand img {
+  object-position: center;
+}
+
+html[dir="rtl"] .lang-switch {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+  unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .primary-nav a {
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+html[dir="rtl"] .primary-nav a::after {
+  transform-origin: right;
+}
+
+html[dir="rtl"] .menu-toggle__label {
+  font-size: 0.76rem;
+}
+
+html[dir="rtl"] .mobile-menu nav a {
+  line-height: 1.5;
+}
+
+html[dir="rtl"] .mobile-menu__note,
+html[dir="rtl"] .hero-note,
+html[dir="rtl"] .booking-note {
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+/* Typography helpers */
+html[dir="rtl"] .eyebrow {
+  gap: 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .btn {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  text-transform: none;
+}
+
+html[dir="rtl"] .btn--small {
+  font-size: 0.76rem;
+}
+
+html[dir="rtl"] .btn--large {
+  font-size: 0.86rem;
+}
+
+html[dir="rtl"] .text-link {
+  font-size: 0.84rem;
+  line-height: 1.7;
+  text-align: right;
+  text-transform: none;
+}
+
+html[dir="rtl"] .text-link:hover span {
+  transform: translateX(-3px);
+}
+
+html[dir="rtl"] .section-head__note {
+  max-width: 48ch;
+}
+
+/* Skip link & decorative positioning */
+html[dir="rtl"] .skip-link {
+  left: auto;
+  right: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Hero */
+html[dir="rtl"] .hero::before {
+  left: auto;
+  right: -140px;
+}
+
+html[dir="rtl"] .hero-grid {
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+}
+
+html[dir="rtl"] .hero-copy {
+  padding-right: 0;
+  padding-left: clamp(8px, 2vw, 32px);
+}
+
+html[dir="rtl"] .hero-copy h1 {
+  max-width: 15ch;
+}
+
+html[dir="rtl"] .hero-lede {
+  max-width: 50ch;
+  line-height: 1.9;
+}
+
+html[dir="rtl"] .hero-visual {
+  padding: 20px 8px 20px 0;
+}
+
+html[dir="rtl"] .hero-frame::after {
+  background: linear-gradient(160deg, rgba(10, 35, 56, 0) 40%, rgba(10, 35, 56, 0.38) 100%);
+}
+
+html[dir="rtl"] .hero-caption {
+  left: auto;
+  right: 18px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .service-strip span:not(.diamond) {
+  font-size: 0.86rem;
+  line-height: 1.7;
+  text-transform: none;
+}
+
+/* About */
+html[dir="rtl"] .framed-image::before {
+  inset: 14px 14px -14px -14px;
+}
+
+html[dir="rtl"] .image-caption {
+  font-size: 0.82rem;
+  line-height: 1.7;
+  text-transform: none;
+}
+
+html[dir="rtl"] .about-copy h2 {
+  max-width: 22ch;
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .about-copy > p {
+  max-width: 60ch;
+  line-height: 1.95;
+}
+
+html[dir="rtl"] .pillars li {
+  grid-template-columns: 46px minmax(0, 1fr);
+}
+
+html[dir="rtl"] .pillars h3 {
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+html[dir="rtl"] .pillars p {
+  line-height: 1.85;
+}
+
+/* Services */
+html[dir="rtl"] .tab {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .service-group h3 {
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .service-name {
+  font-size: 0.96rem;
+  line-height: 1.8;
+}
+
+html[dir="rtl"] .service-note {
+  border-left: 0;
+  border-right: 2px solid var(--aqua);
+  font-size: 0.86rem;
+  line-height: 1.85;
+}
+
+html[dir="rtl"] .service-aside {
+  font-size: 0.92rem;
+  line-height: 1.9;
+}
+
+/* Editorial cards & ritual */
+html[dir="rtl"] .card-index {
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+html[dir="rtl"] .editorial-card h3 {
+  font-size: clamp(1.5rem, 2.1vw, 1.9rem);
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .editorial-card p:not(.card-index) {
+  line-height: 1.9;
+}
+
+html[dir="rtl"] .ritual-media::after {
+  background: linear-gradient(270deg, transparent 60%, rgba(10, 35, 56, 0.35));
+}
+
+html[dir="rtl"] .ritual-copy h2 {
+  max-width: 18ch;
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .ritual-copy > p {
+  max-width: 52ch;
+  line-height: 1.95;
+}
+
+html[dir="rtl"] .ritual-list li {
+  font-size: 0.92rem;
+  line-height: 1.8;
+}
+
+html[dir="rtl"] .ritual-copy .btn {
+  align-self: flex-start;
+}
+
+/* Bridal */
+html[dir="rtl"] .bridal-copy h2 {
+  max-width: 18ch;
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .bridal-copy > p {
+  max-width: 54ch;
+  line-height: 1.95;
+}
+
+html[dir="rtl"] .bridal-points li {
+  font-size: 0.94rem;
+  line-height: 1.85;
+}
+
+/* Gallery */
+html[dir="rtl"] .gallery-item__label {
+  left: auto;
+  right: 16px;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+/* Branches */
+html[dir="rtl"] .branch-card__place {
+  font-size: 0.78rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .branch-card h3 {
+  font-size: clamp(1.8rem, 2.8vw, 2.5rem);
+  line-height: 1.4;
+}
+
+html[dir="rtl"] .branch-card__body > p:not(.branch-card__place) {
+  line-height: 1.9;
+}
+
+html[dir="rtl"] .branch-details {
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+html[dir="rtl"] .branch-details li {
+  grid-template-columns: 108px minmax(0, 1fr);
+}
+
+html[dir="rtl"] .branch-details__label {
+  padding-top: 4px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  text-transform: none;
+}
+
+/* Booking */
+html[dir="rtl"] .booking::before {
+  right: auto;
+  left: -180px;
+}
+
+html[dir="rtl"] .booking::after {
+  left: auto;
+  right: -140px;
+}
+
+html[dir="rtl"] .booking h2 {
+  max-width: 24ch;
+  line-height: 1.45;
+}
+
+html[dir="rtl"] .booking-lede {
+  max-width: 58ch;
+  line-height: 1.95;
+}
+
+html[dir="rtl"] .booking-phones {
+  font-size: 0.86rem;
+  line-height: 1.8;
+}
+
+/* Footer */
+html[dir="rtl"] .brand--footer img {
+  margin-bottom: 18px;
+}
+
+html[dir="rtl"] .footer-brand p,
+html[dir="rtl"] .footer-nav a,
+html[dir="rtl"] .footer-contact p {
+  font-size: 0.92rem;
+  line-height: 1.85;
+}
+
+html[dir="rtl"] .footer-nav h2,
+html[dir="rtl"] .footer-contact h2 {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .footer-bottom p {
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+/* Lightbox */
+html[dir="rtl"] .lightbox__close {
+  right: auto;
+  left: 0;
+}
+
+html[dir="rtl"] .lightbox__nav--prev {
+  left: auto;
+  right: 0;
+}
+
+html[dir="rtl"] .lightbox__nav--next {
+  right: auto;
+  left: 0;
+}
+
+html[dir="rtl"] .lightbox__nav svg {
+  transform: scaleX(-1);
+}
+
+html[dir="rtl"] .lightbox figcaption {
+  font-size: 0.84rem;
+  letter-spacing: 0;
+  line-height: 1.7;
+  text-transform: none;
+}
+
+/* Deposit page */
+html[dir="rtl"] .deposit-card h1 {
+  font-size: clamp(2.2rem, 5.2vw, 4rem);
+  line-height: 1.35;
+}
+
+html[dir="rtl"] .deposit-lede {
+  max-width: 58ch;
+  line-height: 1.95;
+}
+
+html[dir="rtl"] .deposit-amount {
+  border-left: 1px solid var(--line);
+  border-right: 3px solid var(--blue);
+}
+
+html[dir="rtl"] .deposit-amount__label {
+  font-size: 0.82rem;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .deposit-amount__note {
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+html[dir="rtl"] .deposit-amount__value {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4.6vw, 2.8rem);
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] .deposit-notice,
+html[dir="rtl"] .deposit-status {
+  border-left: 1px solid var(--line);
+  border-right: 3px solid var(--blue);
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
+html[dir="rtl"] .deposit-notice[data-tone="cancelled"] {
+  border-left-color: var(--line);
+  border-right-color: var(--muted);
+}
+
+html[dir="rtl"] .deposit-status[data-tone="error"] {
+  border-left-color: var(--line);
+  border-right-color: #983b26;
+}
+
+html[dir="rtl"] .deposit-steps li {
+  padding-left: 0;
+  padding-right: 38px;
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
+html[dir="rtl"] .deposit-steps li::before {
+  left: auto;
+  right: 0;
+}
+
+html[dir="rtl"] .deposit-fineprint {
+  font-size: 0.88rem;
+  line-height: 1.9;
+}
+
+/* Responsive RTL resets */
+@media (max-width: 1000px) {
+  html[dir="rtl"] .ritual-copy {
+    padding-inline: clamp(28px, 6vw, 64px);
+  }
+}
+
+@media (max-width: 860px) {
+  html[dir="rtl"] .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  html[dir="rtl"] .hero-copy {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  html[dir="rtl"] .hero-copy h1 {
+    max-width: 15ch;
+  }
+
+  html[dir="rtl"] .hero-visual {
+    padding: 0;
+  }
+
+  html[dir="rtl"] .branch-details li {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  html[dir="rtl"] .brand img {
+    width: 116px;
+  }
+
+  html[dir="rtl"] .lang-switch {
+    font-size: 0.76rem;
+    padding: 0 2px;
+  }
+
+  html[dir="rtl"] .menu-toggle__label {
+    font-size: 0.7rem;
+  }
+
+  html[dir="rtl"] .service-strip::after,
+  html[dir="rtl"] .tabs::after {
+    right: auto;
+    left: 0;
+    background: linear-gradient(to left, rgba(243, 237, 229, 0), var(--ivory-deep));
+  }
+
+  html[dir="rtl"] .tabs::after {
+    left: calc(var(--gutter) * -1);
+  }
+
+  html[dir="rtl"] .lightbox__nav--prev {
+    left: auto;
+    right: 30%;
+  }
+
+  html[dir="rtl"] .lightbox__nav--next {
+    right: auto;
+    left: 30%;
+  }
+}
+
+@media (max-width: 430px) {
+  html[dir="rtl"] .branch-details li {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+}
