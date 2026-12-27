@@ -73,7 +73,7 @@
 
     let response;
     try {
-      response = await fetch("/api/create-deposit", {
+      response = await fetch(isArabic ? "/api/create-deposit?lang=ar" : "/api/create-deposit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

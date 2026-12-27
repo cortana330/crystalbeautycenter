@@ -124,11 +124,17 @@ test(
           }
 
           const whatsapp = page.locator('a[href="https://wa.me/96871500881"]');
-          assert.equal(await whatsapp.count(), 1, "deposit page should have one WhatsApp receipt link");
-          assert.ok(await whatsapp.isVisible(), "WhatsApp link should be visible");
-          assert.equal(await whatsapp.getAttribute("target"), "_blank");
-          assert.equal(await whatsapp.getAttribute("rel"), "noopener");
-          assert.match((await whatsapp.textContent()).trim(), /\+968 7150 0881/);
+          assert.equal(await whatsapp.count(), 2, "deposit page should have step and CTA WhatsApp links");
+          for (let index = 0; index < 2; index += 1) {
+            assert.ok(await whatsapp.nth(index).isVisible(), "WhatsApp link should be visible");
+            assert.equal(await whatsapp.nth(index).getAttribute("target"), "_blank");
+            assert.equal(await whatsapp.nth(index).getAttribute("rel"), "noopener");
+          }
+          assert.match((await whatsapp.first().textContent()).trim(), /\+968 7150 0881/);
+          const whatsappCta = page.locator(".deposit-whatsapp-cta");
+          assert.equal((await whatsappCta.textContent()).trim(), "Send receipt on WhatsApp");
+          assert.equal(await whatsappCta.getAttribute("href"), "https://wa.me/96871500881");
+          assert.ok(await whatsappCta.isVisible());
           assert.equal(
             await page.locator('a[href^="/ar/deposit"]').getAttribute("href"),
             "/ar/deposit"
@@ -192,6 +198,11 @@ test(
           assert.ok(
             smallButton && smallButton.x >= 0 && smallButton.x + smallButton.width <= 320,
             "pay button should stay inside the 320px viewport"
+          );
+          const smallCta = await page.locator(".deposit-whatsapp-cta").boundingBox();
+          assert.ok(
+            smallCta && smallCta.x >= 0 && smallCta.x + smallCta.width <= 320,
+            "WhatsApp CTA should stay inside the 320px viewport"
           );
 
           /* 4. Explicit click creates one session, shows loading state, then redirects. */

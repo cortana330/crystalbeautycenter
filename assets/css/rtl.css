@@ -495,6 +495,16 @@ html[dir="rtl"] .deposit-fineprint {
   line-height: 1.9;
 }
 
+html[dir="rtl"] .deposit-whatsapp-card__title {
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+html[dir="rtl"] .deposit-whatsapp-card__text {
+  font-size: 0.92rem;
+  line-height: 1.9;
+}
+
 /* Responsive RTL resets */
 @media (max-width: 1000px) {
   html[dir="rtl"] .ritual-copy {

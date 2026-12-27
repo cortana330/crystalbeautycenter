@@ -105,6 +105,57 @@ test("uses a fresh client reference for every click", async () => {
   }
 });
 
+test("uses only fixed localized return URLs selected by a validated lang parameter", async () => {
+  const mock = await startMockThawani();
+  const enSuccess = "https://crystalbeautycenter.com/deposit?payment=success";
+  const enCancel = "https://crystalbeautycenter.com/deposit?payment=cancelled";
+  const arSuccess = "https://crystalbeautycenter.com/ar/deposit?payment=success";
+  const arCancel = "https://crystalbeautycenter.com/ar/deposit?payment=cancelled";
+  const cases = [
+    { path: "/api/create-deposit?lang=ar", success: arSuccess, cancel: arCancel },
+    { path: "/api/create-deposit?lang=en", success: enSuccess, cancel: enCancel },
+    { path: "/api/create-deposit?lang=fr", success: enSuccess, cancel: enCancel },
+    { path: "/api/create-deposit?lang=AR", success: enSuccess, cancel: enCancel },
+    { path: "/api/create-deposit?lang=ar&redirect=https://evil.example/steal", success: arSuccess, cancel: arCancel },
+    { path: "/api/create-deposit?lang=en&success_url=https://evil.example/", success: enSuccess, cancel: enCancel },
+    { path: "/api/create-deposit", success: enSuccess, cancel: enCancel },
+  ];
+
+  try {
+    await withEnv(baseEnv(mock), async () => {
+      for (const testCase of cases) {
+        const result = await invokeHandler(handler, {
+          method: "POST",
+          path: testCase.path,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lang: "ar",
+            success_url: "https://evil.example/body",
+            cancel_url: "https://evil.example/body",
+          }),
+        });
+        assert.equal(result.status, 200, testCase.path);
+        const upstream = mock.requests[mock.requests.length - 1].body;
+        assert.equal(upstream.success_url, testCase.success, testCase.path);
+        assert.equal(upstream.cancel_url, testCase.cancel, testCase.path);
+        assert.equal(upstream.mode, "payment");
+        assert.deepEqual(upstream.products, [
+          { name: "Mahva Booking Deposit", quantity: 1, unit_amount: 10000 },
+        ]);
+        assert.deepEqual(upstream.metadata, {
+          staff: "Mahva",
+          purpose: "Advance booking deposit",
+        });
+        assert.equal(upstream.expire_in_minutes, 60);
+        assert.ok(!JSON.stringify(upstream).includes("evil.example"), testCase.path);
+      }
+    });
+    assert.equal(mock.requests.length, cases.length);
+  } finally {
+    await mock.close();
+  }
+});
+
 test("rejects non-POST methods with 405 and never calls Thawani", async () => {
   const mock = await startMockThawani();
   try {

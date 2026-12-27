@@ -207,7 +207,7 @@ export async function startAppServer() {
 }
 
 /** Invoke the serverless handler through a real local HTTP request. */
-export async function invokeHandler(handler, { method = "POST", headers = {}, body } = {}) {
+export async function invokeHandler(handler, { method = "POST", headers = {}, body, path = "/api/create-deposit" } = {}) {
   const server = http.createServer((req, res) => {
     Promise.resolve(handler(req, res)).catch(() => {
       res.statusCode = 500;
@@ -216,7 +216,7 @@ export async function invokeHandler(handler, { method = "POST", headers = {}, bo
   });
   const port = await listen(server);
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/create-deposit`, {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       method,
       headers,
       body,

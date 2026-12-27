@@ -40,6 +40,25 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   assert.match(arDeposit, /<html lang="ar" dir="rtl">/);
   assert.match(arDeposit, /<meta name="robots" content="noindex, follow">/);
 
+  // Al Mouj is written الموج in Arabic (never الع الموج) in all Arabic copy and metadata.
+  const readme = read("README.md");
+  for (const [label, content] of [
+    ["ar.html", arHome],
+    ["ar/deposit.html", arDeposit],
+    ["404.html", notFound],
+  ]) {
+    assert.ok(!content.includes("الع الموج"), `${label} must not contain الع الموج`);
+  }
+  assert.ok(!readme.includes("الع الموج"), "README must not contain الع الموج");
+  for (const corrected of [
+    "الخوير والموج",
+    "صالون الموج",
+    "<h3>الموج</h3>",
+    "احجزي في الموج",
+    "الموج، مسقط",
+  ]) {
+    assert.ok(arHome.includes(corrected), `Arabic homepage should contain: ${corrected}`);
+  }
   // Both homepages list exactly the same 112 services, with no prices or qualifiers.
   const enNames = serviceNames(enHome);
   const arNames = serviceNames(arHome);
@@ -90,12 +109,20 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
 
   // Deposit copy changes and WhatsApp receipt link on both languages.
   for (const html of [enDeposit, arDeposit]) {
-    assert.ok(html.includes('href="https://wa.me/96871500881"'));
+    assert.equal(
+      (html.match(/href="https:\/\/wa\.me\/96871500881"/g) || []).length,
+      2,
+      "each deposit page should link the WhatsApp receipt contact in the steps and in the CTA card"
+    );
     assert.ok(html.includes('rel="noopener"'));
     assert.ok(!html.includes("opens in a new tab"));
     assert.ok(!html.includes("Fixed for every service and branch."));
     assert.ok(!html.includes("Your branch, service, date and time are arranged directly with Mahva on WhatsApp."));
   }
+  assert.ok(enDeposit.includes("Send receipt on WhatsApp"));
+  assert.ok(enDeposit.includes("deposit-whatsapp-cta"));
+  assert.ok(arDeposit.includes("أرسلي الإيصال عبر واتساب"));
+  assert.ok(arDeposit.includes("deposit-whatsapp-cta"));
   assert.ok(enDeposit.includes("Crystal Beauty Center verifies the payment"));
   assert.ok(!enDeposit.includes("Mahva verifies"));
   assert.ok(arDeposit.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
@@ -177,7 +204,8 @@ test(
           const arBodyText = await page.locator("body").innerText();
           assert.ok(arBodyText.includes("جمال، في كل تفصيلة."));
           assert.ok(arBodyText.includes("الخوير"));
-          assert.ok(arBodyText.includes("الع الموج"));
+          assert.ok(arBodyText.includes("الموج"));
+          assert.ok(!arBodyText.includes("الع الموج"));
           assert.ok(!/Explore services|Book on Instagram|View hair services|services shown/i.test(arBodyText));
           assert.equal(await page.locator('a[href="/"]').first().getAttribute("href"), "/");
 
@@ -224,6 +252,15 @@ test(
             for (const route of ["/ar", "/ar/deposit", "/", "/deposit"]) {
               await page.goto(`${app.url}${route}`, { waitUntil: "load" });
               await assertNoOverflow(`${route} at ${width}px`);
+              if (route.endsWith("/deposit") && (width === 390 || width === 320)) {
+                const cta = page.locator(".deposit-whatsapp-cta");
+                assert.ok(await cta.isVisible(), `${route} WhatsApp CTA should be visible at ${width}px`);
+                const ctaBox = await cta.boundingBox();
+                assert.ok(
+                  ctaBox && ctaBox.x >= 0 && ctaBox.x + ctaBox.width <= width,
+                  `${route} WhatsApp CTA should fit inside the ${width}px viewport`
+                );
+              }
             }
           }
 
@@ -263,11 +300,16 @@ test(
           assert.ok(!depositText.includes("Crystal Beauty Center"));
           assert.ok(!depositText.includes("Fixed for every service"));
           const arWhatsapp = page.locator('a[href="https://wa.me/96871500881"]');
-          assert.equal(await arWhatsapp.count(), 1);
-          assert.ok(await arWhatsapp.isVisible());
-          assert.equal(await arWhatsapp.getAttribute("target"), "_blank");
-          assert.equal(await arWhatsapp.getAttribute("rel"), "noopener");
-          assert.match((await arWhatsapp.textContent()).trim(), /\+968 7150 0881/);
+          assert.equal(await arWhatsapp.count(), 2);
+          for (let index = 0; index < 2; index += 1) {
+            assert.ok(await arWhatsapp.nth(index).isVisible());
+            assert.equal(await arWhatsapp.nth(index).getAttribute("target"), "_blank");
+            assert.equal(await arWhatsapp.nth(index).getAttribute("rel"), "noopener");
+          }
+          assert.match((await arWhatsapp.first().textContent()).trim(), /\+968 7150 0881/);
+          const arWhatsappCta = page.locator(".deposit-whatsapp-cta");
+          assert.equal((await arWhatsappCta.textContent()).trim(), "أرسلي الإيصال عبر واتساب");
+          assert.equal(await arWhatsappCta.getAttribute("href"), "https://wa.me/96871500881");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/deposit");
 
           await page.waitForTimeout(150);
@@ -294,6 +336,10 @@ test(
             status: 200,
             body: { success: true, code: 2004, data: { session_id: "sess_ar_123" } },
           }));
+          const apiRequests = [];
+          page.on("request", (request) => {
+            if (request.url().includes("/api/create-deposit")) apiRequests.push(request.url());
+          });
           await page.goto(`${app.url}/ar/deposit`, { waitUntil: "load" });
           const payButton = page.locator("[data-deposit-pay]");
           await payButton.scrollIntoViewIfNeeded();
@@ -312,6 +358,35 @@ test(
           assert.equal((await page.locator("h1").textContent()).trim(), "Thawani mock checkout");
           assert.equal(mock.requests.length, 1);
           assert.equal(mock.requests[0].body.products[0].unit_amount, 10000);
+          assert.deepEqual(apiRequests, [`${app.url}/api/create-deposit?lang=ar`]);
+          assert.equal(
+            mock.requests[0].body.success_url,
+            "https://crystalbeautycenter.com/ar/deposit?payment=success"
+          );
+          assert.equal(
+            mock.requests[0].body.cancel_url,
+            "https://crystalbeautycenter.com/ar/deposit?payment=cancelled"
+          );
+
+          /* The mock return flow lands back on the Arabic deposit page with Arabic notices. */
+          const successReturn = new URL(mock.requests[0].body.success_url);
+          const cancelReturn = new URL(mock.requests[0].body.cancel_url);
+          assert.equal(successReturn.origin, "https://crystalbeautycenter.com");
+          assert.equal(successReturn.pathname, "/ar/deposit");
+          assert.equal(successReturn.search, "?payment=success");
+          assert.equal(cancelReturn.pathname, "/ar/deposit");
+          assert.equal(cancelReturn.search, "?payment=cancelled");
+          await page.goto(`${app.url}${successReturn.pathname}${successReturn.search}`, { waitUntil: "load" });
+          assert.equal(new URL(page.url()).pathname, "/ar/deposit");
+          await page.locator("[data-deposit-notice]").waitFor({ state: "visible" });
+          const returnedNotice = (await page.locator("[data-deposit-notice]").textContent()).trim();
+          assert.match(returnedNotice, /كريستال بيوتي سنتر/);
+          assert.match(returnedNotice, /واتساب/);
+          assert.ok(!/[A-Za-z]{4,}/.test(returnedNotice));
+          await page.goto(`${app.url}${cancelReturn.pathname}${cancelReturn.search}`, { waitUntil: "load" });
+          const returnedCancel = (await page.locator("[data-deposit-notice]").textContent()).trim();
+          assert.match(returnedCancel, /تم إلغاء الدفع/);
+          assert.ok(!/[A-Za-z]{4,}/.test(returnedCancel));
 
           /* Arabic 404 experience and English deposit still work. */
           await page.goto(`${app.url}/404`, { waitUntil: "load" });
@@ -321,7 +396,11 @@ test(
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
           assert.equal(await page.getAttribute("html", "lang"), "en");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/ar/deposit");
-          assert.equal(await page.locator('a[href="https://wa.me/96871500881"]').count(), 1);
+          assert.equal(await page.locator('a[href="https://wa.me/96871500881"]').count(), 2);
+          assert.equal(
+            (await page.locator(".deposit-whatsapp-cta").textContent()).trim(),
+            "Send receipt on WhatsApp"
+          );
           assert.equal(await page.locator('a[href="/ar/deposit"]').count(), 1);
           await page.locator(".site-header .lang-switch").click();
           await page.waitForURL((url) => url.pathname === "/ar/deposit");
