@@ -100,13 +100,23 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
     assert.ok(!arDeposit.includes(untranslated), `Arabic deposit page should not contain: ${untranslated}`);
   }
 
-  // One CSP hash covers both homepages because the JSON-LD bytes are identical.
-  assert.equal(jsonLd(arHome), jsonLd(enHome));
+  // English and Arabic JSON-LD are localized separately, so each needs its own CSP hash.
+  const enLd = jsonLd(enHome);
+  const arLd = jsonLd(arHome);
+  assert.notEqual(arLd, enLd);
+  assert.match(arLd, /"name": "كريستال بيوتي سنتر"/);
+  assert.match(arLd, /"description": "[^"]*مسقط[^"]*"/);
+  assert.ok(!arLd.includes("A beauty salon in Muscat"));
   const csp = vercel.headers
     .find((entry) => entry.source === "/(.*)")
     .headers.find((header) => header.key === "Content-Security-Policy").value;
-  const hash = "sha256-" + crypto.createHash("sha256").update(jsonLd(arHome)).digest("base64");
-  assert.ok(csp.includes(`'${hash}'`), "CSP must include the JSON-LD hash");
+  for (const [label, content] of [
+    ["English", enLd],
+    ["Arabic", arLd],
+  ]) {
+    const hash = "sha256-" + crypto.createHash("sha256").update(content).digest("base64");
+    assert.ok(csp.includes(`'${hash}'`), `CSP must include the ${label} JSON-LD hash`);
+  }
 
   // Language switch and hreflang round-trips.
   assert.match(enHome, /<link rel="alternate" hreflang="ar" href="https:\/\/crystalbeautycenter\.com\/ar">/);

@@ -156,7 +156,18 @@
     const panels = Array.from(tabsRoot.querySelectorAll('[role="tabpanel"]'));
     const status = tabsRoot.querySelector("[data-tab-status]");
 
-    const tabSlug = (tab) => tab.id.replace(/^tab-/, "");
+    /* `#bridal` is the bridal promotion section, so the bridal tab uses a distinct slug. */
+    const TAB_SLUGS = { "tab-bridal": "bridal-services" };
+    const tabSlug = (tab) => TAB_SLUGS[tab.id] || tab.id.replace(/^tab-/, "");
+    const servicesSection = document.getElementById("services");
+
+    const scrollToServices = ({ smooth = false } = {}) => {
+      if (!servicesSection) return;
+      servicesSection.scrollIntoView({
+        behavior: smooth && !reduceMotion ? "smooth" : "instant",
+        block: "start",
+      });
+    };
 
     const writeHash = (tab) => {
       const slug = tabSlug(tab);
@@ -197,8 +208,15 @@
     };
 
     const tabFromHash = () => {
-      const hash = window.location.hash.replace("#", "");
-      return tabs.find((tab) => tab.id === `tab-${hash}`);
+      const rawHash = window.location.hash.replace(/^#/, "");
+      if (!rawHash) return null;
+      let hash = rawHash;
+      try {
+        hash = decodeURIComponent(rawHash);
+      } catch (error) {
+        /* Keep the raw hash if it is not valid percent-encoding. */
+      }
+      return tabs.find((tab) => tabSlug(tab) === hash) || null;
     };
 
     const arrowStep = isArabic ? -1 : 1;
@@ -226,23 +244,25 @@
         if (!target) return;
         activateTab(target, { announce: true, updateHash: true, scrollTab: true });
 
-        const services = document.getElementById("services");
-        if (services) {
-          services.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-        }
+        scrollToServices({ smooth: true });
         window.setTimeout(() => target.focus({ preventScroll: true }), reduceMotion ? 0 : 420);
       });
     });
 
     window.addEventListener("hashchange", () => {
       const tab = tabFromHash();
-      if (tab && tab.getAttribute("aria-selected") !== "true") {
+      if (!tab) return;
+      if (tab.getAttribute("aria-selected") !== "true") {
         activateTab(tab, { announce: true, scrollTab: true });
       }
+      scrollToServices();
     });
 
     const initialTab = tabFromHash();
-    if (initialTab) activateTab(initialTab);
+    if (initialTab) {
+      activateTab(initialTab);
+      scrollToServices();
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -259,6 +279,19 @@
     const nextButton = lightbox.querySelector("[data-lightbox-next]");
     let currentIndex = 0;
     let lastTrigger = null;
+
+    const lightboxFocusables = () =>
+      Array.from(
+        lightbox.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((node) => node.offsetWidth || node.offsetHeight || node.getClientRects().length);
+
+    const restoreTriggerFocus = () => {
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true });
+      }
+    };
 
     const showSlide = (index) => {
       currentIndex = (index + galleryItems.length) % galleryItems.length;
@@ -290,7 +323,7 @@
         lightbox.removeAttribute("open");
       }
       document.body.classList.remove("lightbox-open");
-      if (lastTrigger) lastTrigger.focus({ preventScroll: true });
+      restoreTriggerFocus();
     };
 
     galleryItems.forEach((item, index) => {
@@ -303,6 +336,11 @@
 
     lightbox.addEventListener("click", (event) => {
       if (event.target === lightbox) closeLightbox();
+    });
+
+    lightbox.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeLightbox();
     });
 
     const lightboxStep = isArabic ? -1 : 1;
@@ -318,8 +356,37 @@
       }
     });
 
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || !lightbox.hasAttribute("open")) return;
+
+      const items = lightboxFocusables();
+      if (!items.length) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+
+      if (!items.includes(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
     lightbox.addEventListener("close", () => {
       document.body.classList.remove("lightbox-open");
+      restoreTriggerFocus();
     });
   }
 
