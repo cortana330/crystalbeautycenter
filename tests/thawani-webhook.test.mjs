@@ -339,8 +339,13 @@ test("webhook confirms a paid booking, sends all notifications, and is idempoten
     assert.match(salonEmail.body.subject, /appointment NOT confirmed/);
     assert.deepEqual(customerEmail.body.to, ["aisha@example.com"]);
     assert.equal(customerEmail.headers["idempotency-key"], `deposit-email-customer/${booking.reference}`);
-    assert.match(customerEmail.body.subject, /OMR 10 deposit received/);
-    assert.match(customerEmail.body.text, /NOT confirmed yet/);
+    assert.match(customerEmail.body.subject, /^OMR 10 deposit received \(/);
+    assert.match(
+      customerEmail.body.text,
+      /Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment\./
+    );
+    assert.ok(!/NOT confirmed yet/i.test(customerEmail.body.text));
+    assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(customerEmail.body.text));
 
     assert.equal(services.whatsapp.requests.length, 2);
     const [salonWhatsApp, customerWhatsApp] = services.whatsapp.requests;
@@ -439,7 +444,8 @@ test("webhook retries only failed channels and never resends successful ones", a
       `deposit-email-customer/${booking.reference}`
     );
     // Customer email was already failed, so the second send is Arabic.
-    assert.match(services.resend.requests[2].body.subject, /الموعد غير مؤكد/);
+    assert.match(services.resend.requests[2].body.subject, /تم استلام عربون 10 ر\.ع\./);
+    assert.ok(!/غير مؤكد/.test(services.resend.requests[2].body.text));
 
     assert.equal(services.whatsapp.requests.length, 3);
     assert.deepEqual(

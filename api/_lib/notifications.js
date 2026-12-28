@@ -17,8 +17,7 @@ const DEFAULT_WHATSAPP_VERSION = "v27.0";
 const DEFAULT_WHATSAPP_SALON_NUMBER = "96871500881";
 const SALON_MANUAL_WHATSAPP = "+968 7150 0881";
 
-const EMAIL_SUBJECT_EN =
-  "OMR 10 deposit received — appointment not yet confirmed";
+const EMAIL_SUBJECT_EN = "OMR 10 deposit received";
 const SALON_SUBJECT_PREFIX =
   "OMR 10 deposit received — appointment NOT confirmed";
 
@@ -167,14 +166,14 @@ function buildCustomerEmail(booking) {
   const reference = booking.reference;
 
   if (booking.language === "ar") {
-    const subject = `تم استلام عربون 10 ر.ع. — الموعد غير مؤكد بعد (${reference})`;
+    const subject = `تم استلام عربون 10 ر.ع. (${reference})`;
     const lines = [
       `مرحباً ${customer.fullName}،`,
       "",
       "استلمنا عربون الحجز المقدم البالغ 10 ر.ع. لموعد ماهفا في كريستال بيوتي سنتر.",
       `رقم المرجع: ${reference}`,
       "",
-      "موعدك غير مؤكد بعد. استلام العربون لا يؤكد الموعد. ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
+      "ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي.",
       "",
       "بعد التحقق من الدفع، يتم إرسال تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
       `لأي استفسار، راسلي كريستال بيوتي سنتر عبر واتساب على ${SALON_MANUAL_WHATSAPP}.`,
@@ -186,12 +185,12 @@ function buildCustomerEmail(booking) {
     const html = emailShell({
       lang: "ar",
       dir: "rtl",
-      title: "تم استلام عربون 10 ر.ع. — الموعد غير مؤكد بعد",
+      title: "تم استلام عربون 10 ر.ع.",
       paragraphs: [
         `مرحباً ${escapeHtml(customer.fullName)}،`,
         "استلمنا عربون الحجز المقدم البالغ 10 ر.ع. لموعد ماهفا في كريستال بيوتي سنتر.",
         `رقم المرجع: <strong dir="ltr">${escapeHtml(reference)}</strong>`,
-        "<strong>موعدك غير مؤكد بعد.</strong> استلام العربون لا يؤكد الموعد. ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
+        "ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي.",
         "بعد التحقق من الدفع، يتم إرسال تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
         `لأي استفسار، راسلي كريستال بيوتي سنتر عبر واتساب على <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span>.`,
         "كريستال بيوتي سنتر، مسقط، سلطنة عمان",
@@ -208,7 +207,7 @@ function buildCustomerEmail(booking) {
     "We received your OMR 10 advance booking deposit for Mahva at Crystal Beauty Center.",
     `Reference: ${reference}`,
     "",
-    "Your appointment is NOT confirmed yet. Receiving the deposit does not confirm your appointment. Crystal Beauty Center will contact you to confirm your final appointment.",
+    "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment.",
     "",
     "After the payment is verified, payment and booking updates are sent via WhatsApp and email.",
     `If you have questions, message Crystal Beauty Center on WhatsApp at ${SALON_MANUAL_WHATSAPP}.`,
@@ -220,12 +219,12 @@ function buildCustomerEmail(booking) {
   const html = emailShell({
     lang: "en",
     dir: "ltr",
-    title: "OMR 10 deposit received — appointment not yet confirmed",
+    title: "OMR 10 deposit received",
     paragraphs: [
       `Hello ${escapeHtml(customer.fullName)},`,
       "We received your OMR 10 advance booking deposit for Mahva at Crystal Beauty Center.",
       `Reference: <strong dir="ltr">${escapeHtml(reference)}</strong>`,
-      "<strong>Your appointment is NOT confirmed yet.</strong> Receiving the deposit does not confirm your appointment. Crystal Beauty Center will contact you to confirm your final appointment.",
+      "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment.",
       "After the payment is verified, payment and booking updates are sent via WhatsApp and email.",
       `If you have questions, message Crystal Beauty Center on WhatsApp at <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span>.`,
       "Crystal Beauty Center, Muscat, Sultanate of Oman",

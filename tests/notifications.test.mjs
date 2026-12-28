@@ -40,12 +40,13 @@ function makeBooking(overrides = {}) {
 
 test("customer email: English and Arabic content, escaping, and no receipt/appointment claim", () => {
   const en = buildCustomerEmail(makeBooking());
-  assert.match(en.subject, /OMR 10 deposit received/);
-  assert.match(en.subject, /appointment not yet confirmed/i);
+  assert.match(en.subject, /^OMR 10 deposit received \(/);
+  assert.ok(!/not yet confirmed|NOT confirmed/i.test(en.subject));
   assert.ok(en.subject.includes(REFERENCE));
   assert.match(en.text, /OMR 10/);
-  assert.match(en.text, /NOT confirmed yet/i);
-  assert.match(en.text, /Receiving the deposit does not confirm your appointment/i);
+  assert.match(en.text, /Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment\./);
+  assert.ok(!/NOT confirmed yet/i.test(en.text));
+  assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(en.text));
   assert.match(en.text, /WhatsApp and email/i);
   assert.match(en.text, /\+968 7150 0881/);
   assert.match(en.text, /not a tax receipt/i);
@@ -54,20 +55,24 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.ok(en.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(!en.html.includes("Aisha <Al>"));
   assert.ok(en.html.includes(REFERENCE));
+  assert.ok(!/NOT confirmed yet|does not confirm your appointment/i.test(en.html));
 
   const ar = buildCustomerEmail(makeBooking({ language: "ar" }));
-  assert.match(ar.subject, /عربون 10 ر\.ع\./);
-  assert.match(ar.subject, /الموعد غير مؤكد/);
+  assert.match(ar.subject, /تم استلام عربون 10 ر\.ع\./);
+  assert.ok(!/غير مؤكد/.test(ar.subject));
   assert.ok(ar.subject.includes(REFERENCE));
   assert.match(ar.text, /10 ر\.ع\./);
-  assert.match(ar.text, /غير مؤكد/);
-  assert.match(ar.text, /استلام العربون لا يؤكد الموعد/);
+  assert.match(ar.text, /ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي\./);
+  assert.ok(!/غير مؤكد/.test(ar.text));
+  assert.ok(!/لا يؤكد الموعد/.test(ar.text));
   assert.match(ar.text, /واتساب والبريد الإلكتروني/);
   assert.match(ar.text, /\+968 7150 0881/);
   assert.match(ar.text, /ليست إيصالاً ضريبياً/);
   assert.match(ar.html, /<html lang="ar" dir="rtl">/);
   assert.ok(ar.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(ar.html.includes('dir="ltr"'));
+  assert.ok(!/غير مؤكد/.test(ar.html));
+  assert.ok(!/لا يؤكد الموعد/.test(ar.html));
 });
 
 test("salon email: operational English notification with customer details", () => {
@@ -249,8 +254,14 @@ test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints",
 
     assert.equal(customerMail.headers["idempotency-key"], `deposit-email-customer/${REFERENCE}`);
     assert.deepEqual(customerMail.body.to, ["aisha@example.com"]);
-    assert.match(customerMail.body.subject, /OMR 10 deposit received/);
-    assert.ok(customerMail.body.text.includes("NOT confirmed yet"));
+    assert.match(customerMail.body.subject, /^OMR 10 deposit received \(/);
+    assert.ok(
+      customerMail.body.text.includes(
+        "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment."
+      )
+    );
+    assert.ok(!/NOT confirmed yet/i.test(customerMail.body.text));
+    assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(customerMail.body.text));
 
     assert.equal(whatsapp.requests.length, 2);
     const [salonWhatsApp, customerWhatsApp] = whatsapp.requests;
@@ -298,7 +309,9 @@ test("Arabic customer notification uses ar language code in email and WhatsApp",
     );
 
     assert.equal(resend.requests.length, 1);
-    assert.match(resend.requests[0].body.subject, /الموعد غير مؤكد/);
+    assert.match(resend.requests[0].body.subject, /تم استلام عربون 10 ر\.ع\./);
+    assert.ok(!/غير مؤكد/.test(resend.requests[0].body.subject));
+    assert.ok(!/غير مؤكد/.test(resend.requests[0].body.text));
     assert.match(resend.requests[0].body.html, /dir="rtl"/);
     assert.equal(whatsapp.requests.length, 1);
     assert.deepEqual(whatsapp.requests[0].body.template.language, { code: "ar" });
