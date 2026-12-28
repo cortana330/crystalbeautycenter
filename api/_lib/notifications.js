@@ -14,7 +14,7 @@ const REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_RESEND_BASE = "https://api.resend.com";
 const DEFAULT_WHATSAPP_BASE = "https://graph.facebook.com";
 const DEFAULT_WHATSAPP_VERSION = "v27.0";
-const DEFAULT_WHATSAPP_SALON_NUMBER = "96871500881";
+const WHATSAPP_SENDER_NUMBER = "96871500881";
 const SALON_MANUAL_WHATSAPP = "+968 7150 0881";
 
 const EMAIL_SUBJECT_EN = "OMR 10 deposit received";
@@ -68,11 +68,15 @@ function readNotificationsConfig() {
     ? rawVersion
     : DEFAULT_WHATSAPP_VERSION;
   const rawSalonNumber = readTrimmedEnv("WHATSAPP_SALON_NUMBER");
-  const salonNumber = normalizeWhatsAppNumber(
-    rawSalonNumber || DEFAULT_WHATSAPP_SALON_NUMBER
-  );
+  const normalizedSalonNumber = normalizeWhatsAppNumber(rawSalonNumber);
+  // Cloud API rejects self-sends (error 131021). If no distinct salon/staff
+  // number is configured, skip the salon WhatsApp channel and rely on email.
+  const salonNumber =
+    normalizedSalonNumber && normalizedSalonNumber !== WHATSAPP_SENDER_NUMBER
+      ? normalizedSalonNumber
+      : null;
   const whatsapp =
-    phoneNumberId && accessToken && salonNumber
+    phoneNumberId && accessToken
       ? {
           phoneNumberId,
           accessToken,
@@ -85,7 +89,7 @@ function readNotificationsConfig() {
         }
       : null;
 
-  return { email, whatsapp };
+  return { email, whatsapp, salonNumber };
 }
 
 function escapeHtml(value) {
@@ -257,10 +261,12 @@ function buildCustomerWhatsAppPayload(booking) {
 }
 
 function buildSalonWhatsAppPayload(booking, config) {
+  const salonNumber =
+    config.salonNumber || (config.whatsapp && config.whatsapp.salonNumber);
   return {
     messaging_product: "whatsapp",
     recipient_type: "individual",
-    to: config.whatsapp.salonNumber,
+    to: salonNumber,
     type: "template",
     template: {
       name: "deposit_salon",
@@ -320,7 +326,14 @@ async function sendEmail(config, kind, booking) {
 }
 
 async function sendWhatsApp(config, kind, booking) {
-  if (!config.whatsapp) return { ok: false, error: "whatsapp_not_configured" };
+  if (kind === "salon") {
+    const salonNumber =
+      config.salonNumber || (config.whatsapp && config.whatsapp.salonNumber);
+    if (!salonNumber) return { ok: true, skipped: true, reason: "salon_whatsapp_skipped" };
+    if (!config.whatsapp) return { ok: false, error: "whatsapp_not_configured" };
+  } else if (!config.whatsapp) {
+    return { ok: false, error: "whatsapp_not_configured" };
+  }
 
   const payload =
     kind === "salon"
@@ -369,11 +382,11 @@ async function sendNotificationChannel(config, channel, booking) {
 }
 
 export {
-  DEFAULT_WHATSAPP_SALON_NUMBER,
   DEFAULT_WHATSAPP_VERSION,
   EMAIL_SUBJECT_EN,
   NOTIFICATION_CHANNELS,
   SALON_SUBJECT_PREFIX,
+  WHATSAPP_SENDER_NUMBER,
   buildCustomerEmail,
   buildCustomerWhatsAppPayload,
   buildSalonEmail,

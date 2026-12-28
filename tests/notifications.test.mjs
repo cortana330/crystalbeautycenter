@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_WHATSAPP_SALON_NUMBER,
   DEFAULT_WHATSAPP_VERSION,
+  WHATSAPP_SENDER_NUMBER,
   buildCustomerEmail,
   buildCustomerWhatsAppPayload,
   buildSalonEmail,
@@ -101,9 +101,9 @@ test("salon email: operational English notification with customer details", () =
   assert.ok(!mail.text.includes("appointment is confirmed"));
 });
 
-test("WhatsApp payloads: templates, languages, variables and default salon number", () => {
+test("WhatsApp payloads: templates, languages, variables and explicit salon number", () => {
   assert.equal(DEFAULT_WHATSAPP_VERSION, "v27.0");
-  assert.equal(DEFAULT_WHATSAPP_SALON_NUMBER, "96871500881");
+  assert.equal(WHATSAPP_SENDER_NUMBER, "96871500881");
   assert.equal(normalizeWhatsAppNumber("+968 7150 0881"), "96871500881");
   assert.equal(normalizeWhatsAppNumber("00968 7150 0881"), "96871500881");
   assert.equal(normalizeWhatsAppNumber("abc"), null);
@@ -133,9 +133,9 @@ test("WhatsApp payloads: templates, languages, variables and default salon numbe
   assert.equal(arCustomer.template.name, "deposit_customer");
   assert.deepEqual(arCustomer.template.language, { code: "ar" });
 
-  const config = { whatsapp: { salonNumber: "96871500881" } };
+  const config = { salonNumber: "96870000000", whatsapp: { salonNumber: "96870000000" } };
   const salon = buildSalonWhatsAppPayload(makeBooking({ language: "ar" }), config);
-  assert.equal(salon.to, "96871500881");
+  assert.equal(salon.to, "96870000000");
   assert.equal(salon.type, "template");
   assert.equal(salon.template.name, "deposit_salon");
   assert.deepEqual(salon.template.language, { code: "en_US" });
@@ -168,6 +168,7 @@ test("notification configuration requires complete envs and falls back to valid 
       const empty = readNotificationsConfig();
       assert.equal(empty.email, null);
       assert.equal(empty.whatsapp, null);
+      assert.equal(empty.salonNumber, null);
 
       const booking = makeBooking();
       assert.deepEqual(await sendNotificationChannel(empty, "emailSalon", booking), {
@@ -177,6 +178,11 @@ test("notification configuration requires complete envs and falls back to valid 
       assert.deepEqual(await sendNotificationChannel(empty, "whatsappCustomer", booking), {
         ok: false,
         error: "whatsapp_not_configured",
+      });
+      assert.deepEqual(await sendNotificationChannel(empty, "whatsappSalon", booking), {
+        ok: true,
+        skipped: true,
+        reason: "salon_whatsapp_skipped",
       });
     }
   );
@@ -196,6 +202,7 @@ test("notification configuration requires complete envs and falls back to valid 
       assert.ok(config.email);
       assert.ok(config.whatsapp);
       assert.equal(config.whatsapp.apiVersion, "v27.0");
+      assert.equal(config.salonNumber, "96870000000");
       assert.equal(config.whatsapp.salonNumber, "96870000000");
     }
   );
@@ -205,12 +212,36 @@ test("notification configuration requires complete envs and falls back to valid 
       WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
       WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
       WHATSAPP_API_VERSION: "v26.0",
+      WHATSAPP_SALON_NUMBER: undefined,
     },
     async () => {
       const config = readNotificationsConfig();
       assert.equal(config.whatsapp.apiVersion, "v26.0");
+      assert.equal(config.salonNumber, null);
+      assert.equal(config.whatsapp.salonNumber, null);
     }
   );
+
+  // Unset, empty, invalid or same-as-sender salon numbers are skipped cleanly.
+  for (const value of [undefined, "", "abc", "96871500881", "+968 7150 0881", "00968 7150 0881"]) {
+    await withEnv(
+      {
+        WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
+        WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
+        WHATSAPP_SALON_NUMBER: value,
+      },
+      async () => {
+        const config = readNotificationsConfig();
+        assert.equal(config.salonNumber, null, `salon number should be ignored: ${value}`);
+        assert.equal(config.whatsapp.salonNumber, null, `whatsapp config should not self-send: ${value}`);
+        assert.deepEqual(await sendNotificationChannel(config, "whatsappSalon", makeBooking()), {
+          ok: true,
+          skipped: true,
+          reason: "salon_whatsapp_skipped",
+        });
+      }
+    );
+  }
 });
 
 test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints", async () => {
@@ -224,7 +255,7 @@ test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints",
     WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
     WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
     WHATSAPP_API_VERSION: undefined,
-    WHATSAPP_SALON_NUMBER: undefined,
+    WHATSAPP_SALON_NUMBER: "+968 7000 0000",
     WHATSAPP_API_BASE: whatsapp.url,
   };
 
@@ -269,7 +300,7 @@ test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints",
     assert.equal(salonWhatsApp.headers.authorization, `Bearer ${TEST_WHATSAPP_TOKEN}`);
     assert.equal(salonWhatsApp.body.template.name, "deposit_salon");
     assert.deepEqual(salonWhatsApp.body.template.language, { code: "en_US" });
-    assert.equal(salonWhatsApp.body.to, "96871500881");
+    assert.equal(salonWhatsApp.body.to, "96870000000");
     assert.ok(!salonWhatsApp.rawBody.includes(TEST_WHATSAPP_TOKEN));
 
     assert.equal(customerWhatsApp.body.template.name, "deposit_customer");
@@ -341,6 +372,7 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
         RESEND_API_BASE: resend.url,
         WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
         WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
+        WHATSAPP_SALON_NUMBER: "+968 7000 0000",
         WHATSAPP_API_BASE: whatsapp.url,
       },
       async () => {

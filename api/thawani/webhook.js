@@ -325,9 +325,22 @@ export default {
 
       for (const channel of NOTIFICATION_CHANNELS) {
         const flag = booking.notifications[channel];
-        if (flag.status === "sent") continue;
+        if (flag.status === "sent" || flag.status === "skipped") continue;
 
         const result = await sendNotificationChannel(notificationConfig, channel, booking);
+
+        if (result.skipped) {
+          flag.status = "skipped";
+          flag.skippedReason = result.reason || "skipped";
+          flag.skippedAt = new Date().toISOString();
+          delete flag.lastError;
+          booking.updatedAt = new Date().toISOString();
+          if (!(await persistBooking(redis, booking))) {
+            return jsonResponse({ error: STORAGE_ERROR }, 503);
+          }
+          continue;
+        }
+
         flag.attempts = Number.isInteger(flag.attempts) ? flag.attempts + 1 : 1;
         flag.lastAttemptAt = new Date().toISOString();
 
