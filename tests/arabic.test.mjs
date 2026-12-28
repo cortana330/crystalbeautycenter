@@ -122,7 +122,7 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   // Deposit form, automatic-update copy and WhatsApp help link on both languages.
   for (const html of [enDeposit, arDeposit]) {
     assert.equal(
-      (html.match(/href="https:\/\/wa\.me\/96871500881"/g) || []).length,
+      (html.match(/href="https:\/\/wa\.me\/96896678580"/g) || []).length,
       2,
       "each deposit page should link the WhatsApp contact in the steps and in the CTA card"
     );
@@ -332,17 +332,17 @@ test(
           assert.ok(!depositText.includes("Mahva"));
           assert.ok(!depositText.includes("Crystal Beauty Center"));
           assert.ok(!depositText.includes("Fixed for every service"));
-          const arWhatsapp = page.locator('a[href="https://wa.me/96871500881"]');
+          const arWhatsapp = page.locator('a[href="https://wa.me/96896678580"]');
           assert.equal(await arWhatsapp.count(), 2);
           for (let index = 0; index < 2; index += 1) {
             assert.ok(await arWhatsapp.nth(index).isVisible());
             assert.equal(await arWhatsapp.nth(index).getAttribute("target"), "_blank");
             assert.equal(await arWhatsapp.nth(index).getAttribute("rel"), "noopener");
           }
-          assert.match((await arWhatsapp.first().textContent()).trim(), /\+968 7150 0881/);
+          assert.match((await arWhatsapp.first().textContent()).trim(), /\+968 9667 8580/);
           const arWhatsappCta = page.locator(".deposit-whatsapp-cta");
           assert.equal((await arWhatsappCta.textContent()).trim(), "راسلينا عبر واتساب");
-          assert.equal(await arWhatsappCta.getAttribute("href"), "https://wa.me/96871500881");
+          assert.equal(await arWhatsappCta.getAttribute("href"), "https://wa.me/96896678580");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/deposit");
           assert.equal(
             await page.locator(".site-header .lang-switch").getAttribute("aria-label"),
@@ -457,7 +457,7 @@ test(
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
           assert.equal(await page.getAttribute("html", "lang"), "en");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/ar/deposit");
-          assert.equal(await page.locator('a[href="https://wa.me/96871500881"]').count(), 2);
+          assert.equal(await page.locator('a[href="https://wa.me/96896678580"]').count(), 2);
           assert.equal(
             (await page.locator(".deposit-whatsapp-cta").textContent()).trim(),
             "Message on WhatsApp"

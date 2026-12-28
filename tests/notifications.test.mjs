@@ -48,7 +48,7 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.ok(!/NOT confirmed yet/i.test(en.text));
   assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(en.text));
   assert.match(en.text, /WhatsApp and email/i);
-  assert.match(en.text, /\+968 7150 0881/);
+  assert.match(en.text, /\+968 9667 8580/);
   assert.match(en.text, /not a tax receipt/i);
   assert.ok(en.text.includes("Aisha <Al> & Balushi"));
   assert.match(en.html, /<html lang="en" dir="ltr">/);
@@ -66,7 +66,7 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.ok(!/غير مؤكد/.test(ar.text));
   assert.ok(!/لا يؤكد الموعد/.test(ar.text));
   assert.match(ar.text, /واتساب والبريد الإلكتروني/);
-  assert.match(ar.text, /\+968 7150 0881/);
+  assert.match(ar.text, /\+968 9667 8580/);
   assert.match(ar.text, /ليست إيصالاً ضريبياً/);
   assert.match(ar.html, /<html lang="ar" dir="rtl">/);
   assert.ok(ar.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
@@ -90,7 +90,7 @@ test("salon email: operational English notification with customer details", () =
     "Arabic (ar)",
     "Consent to WhatsApp and email updates: Yes",
     "sess_verified_123",
-    "+968 7150 0881",
+    "+968 9667 8580",
     "not a payment receipt",
   ]) {
     assert.ok(mail.text.includes(expected), `salon text should include: ${expected}`);

@@ -39,7 +39,7 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
       /<p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden><\/p>/,
       /data-deposit-status role="status" aria-live="polite"/,
       /<script src="\/assets\/js\/deposit\.js" defer><\/script>/,
-      /href="https:\/\/wa\.me\/96871500881"/,
+      /href="https:\/\/wa\.me\/96896678580"/,
       /deposit-whatsapp-cta/,
     ],
     "form and accessibility markup"

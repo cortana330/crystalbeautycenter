@@ -15,7 +15,7 @@ const DEFAULT_RESEND_BASE = "https://api.resend.com";
 const DEFAULT_WHATSAPP_BASE = "https://graph.facebook.com";
 const DEFAULT_WHATSAPP_VERSION = "v27.0";
 const WHATSAPP_SENDER_NUMBER = "96871500881";
-const SALON_MANUAL_WHATSAPP = "+968 7150 0881";
+const SALON_MANUAL_WHATSAPP = "+968 9667 8580";
 
 const EMAIL_SUBJECT_EN = "OMR 10 deposit received";
 const SALON_SUBJECT_PREFIX =
