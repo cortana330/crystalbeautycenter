@@ -154,7 +154,7 @@ async function releaseLock(config, reference, token) {
   }
 }
 
-module.exports = {
+export {
   BOOKING_TTL_SECONDS,
   acquireLock,
   deleteBooking,

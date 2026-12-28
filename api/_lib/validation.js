@@ -96,7 +96,7 @@ function validateDepositForm(input) {
   };
 }
 
-module.exports = {
+export {
   DEPOSIT_AMOUNT_BAISA,
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,

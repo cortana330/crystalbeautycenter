@@ -1,17 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import {
-  TEST_RESEND_KEY,
-  TEST_WHATSAPP_PHONE_ID,
-  TEST_WHATSAPP_TOKEN,
-  startMockResend,
-  startMockWhatsApp,
-  withEnv,
-} from "./helpers.mjs";
-
-const require = createRequire(import.meta.url);
-const {
   DEFAULT_WHATSAPP_SALON_NUMBER,
   DEFAULT_WHATSAPP_VERSION,
   buildCustomerEmail,
@@ -21,7 +10,15 @@ const {
   normalizeWhatsAppNumber,
   readNotificationsConfig,
   sendNotificationChannel,
-} = require("../api/_lib/notifications.js");
+} from "../api/_lib/notifications.js";
+import {
+  TEST_RESEND_KEY,
+  TEST_WHATSAPP_PHONE_ID,
+  TEST_WHATSAPP_TOKEN,
+  startMockResend,
+  startMockWhatsApp,
+  withEnv,
+} from "./helpers.mjs";
 
 const REFERENCE = "mahva-deposit-1767000000000-abcdef123456";
 

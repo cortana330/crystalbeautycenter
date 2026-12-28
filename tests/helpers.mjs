@@ -4,10 +4,10 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-
-const require = createRequire(import.meta.url);
+import createDepositHandler from "../api/create-deposit.js";
+import webhookHandler from "../api/thawani/webhook.js";
 
 export const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -372,7 +372,6 @@ export async function startDepositServices() {
 
 /** Signs a raw webhook body using the official Thawani HMAC-SHA256 scheme. */
 export function signThawaniWebhook(rawBody, timestamp, secret = TEST_WEBHOOK_SECRET) {
-  const crypto = createRequire(import.meta.url)("node:crypto");
   return crypto
     .createHmac("sha256", secret)
     .update(`${rawBody}-${timestamp}`, "utf8")
@@ -406,8 +405,49 @@ const MIME_TYPES = {
  * Minimal stand-in for the static site + Vercel cleanUrls + the API
  * function, using the real CSP/security headers from vercel.json.
  */
+async function nodeRequestToWebRequest(req, origin = "http://127.0.0.1") {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+    headers.set(name, Array.isArray(value) ? value.join(", ") : String(value));
+  }
+
+  let body;
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const chunks = [];
+    for await (const chunk of req) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    body = Buffer.concat(chunks);
+  }
+
+  return new Request(new URL(req.url, origin), {
+    method: req.method,
+    headers,
+    body,
+  });
+}
+
+async function forwardToWebHandler(handler, req, res) {
+  try {
+    const request = await nodeRequestToWebRequest(req);
+    const response = await handler.fetch(request);
+    res.statusCode = response.status;
+    for (const [name, value] of response.headers) {
+      res.setHeader(name, value);
+    }
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch {
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.end("Internal Server Error");
+    } else {
+      res.end();
+    }
+  }
+}
+
 export async function startAppServer() {
-  const handler = require("../api/create-deposit.js");
   const securityHeaders = loadSecurityHeaders();
   const staticFiles = new Map([
     ["/", "index.html"],
@@ -426,23 +466,12 @@ export async function startAppServer() {
     }
 
     if (pathname === "/api/create-deposit") {
-      try {
-        await handler(req, res);
-      } catch {
-        res.statusCode = 500;
-        res.end("Internal Server Error");
-      }
+      await forwardToWebHandler(createDepositHandler, req, res);
       return;
     }
 
     if (pathname === "/api/thawani/webhook") {
-      const webhookHandler = require("../api/thawani/webhook.js");
-      try {
-        await webhookHandler(req, res);
-      } catch {
-        res.statusCode = 500;
-        res.end("Internal Server Error");
-      }
+      await forwardToWebHandler(webhookHandler, req, res);
       return;
     }
 
@@ -477,30 +506,44 @@ export async function startAppServer() {
   return { url: `http://127.0.0.1:${port}`, close: () => closeServer(server) };
 }
 
-/** Invoke the serverless handler through a real local HTTP request. */
-export async function invokeHandler(handler, { method = "POST", headers = {}, body, path = "/api/create-deposit" } = {}) {
-  const server = http.createServer((req, res) => {
-    Promise.resolve(handler(req, res)).catch(() => {
-      res.statusCode = 500;
-      res.end("Internal Server Error");
-    });
-  });
-  const port = await listen(server);
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-      method,
-      headers,
-      body: method === "GET" || method === "HEAD" ? undefined : body,
-    });
-    const text = await response.text();
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-    return { status: response.status, headers: response.headers, text, json };
-  } finally {
-    await closeServer(server);
+/**
+ * Invoke a Vercel web-standard handler (export default { fetch(request) })
+ * with a real Request object, matching the production request/response shape.
+ */
+export async function invokeHandler(
+  handler,
+  {
+    method = "POST",
+    headers = {},
+    body,
+    path = "/api/create-deposit",
+    origin = "http://127.0.0.1",
+  } = {}
+) {
+  if (!handler || typeof handler.fetch !== "function") {
+    throw new TypeError("Expected a web handler with a fetch(request) method");
   }
+
+  const requestHeaders = new Headers();
+  for (const [name, value] of Object.entries(headers)) {
+    if (value === undefined || value === null) continue;
+    requestHeaders.set(name, String(value));
+  }
+
+  const upperMethod = String(method).toUpperCase();
+  const init = { method: upperMethod, headers: requestHeaders };
+  if (upperMethod !== "GET" && upperMethod !== "HEAD" && body !== undefined && body !== null) {
+    init.body = body;
+  }
+
+  const request = new Request(`${origin}${path}`, init);
+  const response = await handler.fetch(request);
+  const text = await response.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { status: response.status, headers: response.headers, text, json };
 }

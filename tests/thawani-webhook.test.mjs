@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import createDepositHandler from "../api/create-deposit.js";
+import webhookHandler from "../api/thawani/webhook.js";
 import {
   TEST_RESEND_KEY,
   TEST_SECRET,
@@ -15,10 +16,6 @@ import {
   startMockWhatsApp,
   withEnv,
 } from "./helpers.mjs";
-
-const require = createRequire(import.meta.url);
-const createDeposit = require("../api/create-deposit.js");
-const webhookHandler = require("../api/thawani/webhook.js");
 
 const TIMESTAMP = "1767000000";
 const SESSION_ID = "sess_test_123";
@@ -67,7 +64,7 @@ async function startServices() {
 async function seedBooking(services, formOverrides = {}) {
   let result;
   await withEnv(services.env(), async () => {
-    result = await invokeHandler(createDeposit, {
+    result = await invokeHandler(createDepositHandler, {
       method: "POST",
       path: "/api/create-deposit",
       headers: { "Content-Type": "application/json" },

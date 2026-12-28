@@ -1,7 +1,9 @@
-"use strict";
-
 /**
  * Thawani Pay webhook: /api/thawani/webhook
+ *
+ * Vercel Functions web-standard handler: receives a Request and returns a
+ * Response. The signature is verified over the raw body read with
+ * request.text() before any JSON parsing.
  *
  * Security and processing rules:
  * 1. Verify the official Thawani HMAC-SHA256 signature over the raw body and
@@ -15,26 +17,22 @@
  * 4. Return 2xx only after every channel succeeded (or was already sent).
  */
 
-const crypto = require("node:crypto");
-const {
-  BodyError,
-  readRawBody,
-  sendJson,
-} = require("../_lib/http");
-const {
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { jsonResponse, readRawText } from "../_lib/http.js";
+import {
   acquireLock,
   getBooking,
   getBookingReferenceBySession,
   readRedisConfig,
   releaseLock,
   saveBooking,
-} = require("../_lib/redis");
-const {
+} from "../_lib/redis.js";
+import {
   NOTIFICATION_CHANNELS,
   readNotificationsConfig,
   sendNotificationChannel,
-} = require("../_lib/notifications");
-const { DEPOSIT_AMOUNT_BAISA } = require("../_lib/validation");
+} from "../_lib/notifications.js";
+import { DEPOSIT_AMOUNT_BAISA } from "../_lib/validation.js";
 
 const DEFAULT_API_BASE = "https://checkout.thawani.om/api/v1";
 const UPSTREAM_TIMEOUT_MS = 10000;
@@ -62,26 +60,19 @@ function readConfig() {
   };
 }
 
-function headerValue(req, name) {
-  const value = req.headers ? req.headers[name] : undefined;
-  if (Array.isArray(value)) return typeof value[0] === "string" ? value[0] : "";
-  return typeof value === "string" ? value : "";
-}
-
 function verifySignature(rawBody, timestamp, signature, secret) {
   if (!rawBody || !timestamp || !signature || !secret) return false;
   if (!/^\d{1,20}$/.test(timestamp)) return false;
   const provided = signature.trim().toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(provided)) return false;
-  const expected = crypto
-    .createHmac("sha256", secret)
+  const expected = createHmac("sha256", secret)
     .update(`${rawBody}-${timestamp}`, "utf8")
     .digest("hex");
   const expectedBuffer = Buffer.from(expected, "utf8");
   const providedBuffer = Buffer.from(provided, "utf8");
   return (
     expectedBuffer.length === providedBuffer.length &&
-    crypto.timingSafeEqual(expectedBuffer, providedBuffer)
+    timingSafeEqual(expectedBuffer, providedBuffer)
   );
 }
 
@@ -194,195 +185,175 @@ async function persistBooking(redis, booking) {
   }
 }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== "POST") {
-    sendJson(res, 405, { error: "Method not allowed." }, { Allow: "POST" });
-    return;
-  }
-
-  let rawBody;
-  try {
-    rawBody = await readRawBody(req, MAX_WEBHOOK_BYTES);
-  } catch (error) {
-    if (error instanceof BodyError) {
-      sendJson(res, 413, { error: GENERIC_ERROR });
-      return;
-    }
-    logFailure("Could not read raw body", safeErrorCode(error));
-    sendJson(res, 400, { error: GENERIC_ERROR });
-    return;
-  }
-
-  const config = readConfig();
-  if (!config) {
-    logFailure("Webhook or Thawani environment is not configured");
-    sendJson(res, 500, { error: GENERIC_ERROR });
-    return;
-  }
-
-  const timestamp = headerValue(req, "thawani-timestamp").trim();
-  const signature = headerValue(req, "thawani-signature");
-  if (!verifySignature(rawBody, timestamp, signature, config.webhookSecret)) {
-    logFailure("Rejected webhook with invalid signature");
-    sendJson(res, 401, { error: "Invalid signature." });
-    return;
-  }
-
-  let event;
-  try {
-    event = JSON.parse(rawBody);
-  } catch {
-    sendJson(res, 400, { error: "Invalid JSON." });
-    return;
-  }
-
-  if (
-    !event ||
-    typeof event !== "object" ||
-    Array.isArray(event) ||
-    typeof event.event_type !== "string" ||
-    !event.data ||
-    typeof event.data !== "object" ||
-    Array.isArray(event.data)
-  ) {
-    sendJson(res, 400, { error: "Invalid event payload." });
-    return;
-  }
-
-  if (!HANDLED_EVENTS.has(event.event_type)) {
-    sendJson(res, 200, { received: true, ignored: true });
-    return;
-  }
-
-  const sessionId =
-    typeof event.data.session_id === "string" ? event.data.session_id.trim() : "";
-  if (!sessionId || sessionId.length > 256) {
-    sendJson(res, 400, { error: "Invalid event payload." });
-    return;
-  }
-
-  const redis = readRedisConfig();
-  if (!redis) {
-    logFailure("Booking storage is not configured");
-    sendJson(res, 503, { error: STORAGE_ERROR });
-    return;
-  }
-
-  let reference;
-  let booking;
-  try {
-    reference = await getBookingReferenceBySession(redis, sessionId);
-    if (!reference) {
-      logFailure("No booking linked to Thawani session");
-      sendJson(res, 404, { error: VERIFICATION_ERROR });
-      return;
-    }
-    booking = await getBooking(redis, reference);
-  } catch (error) {
-    logFailure("Could not load booking", safeErrorCode(error));
-    sendJson(res, 503, { error: STORAGE_ERROR });
-    return;
-  }
-
-  if (!isValidBooking(booking, reference)) {
-    logFailure("Stored booking record is invalid");
-    sendJson(res, 409, { error: VERIFICATION_ERROR });
-    return;
-  }
-
-  const lockToken = crypto.randomBytes(16).toString("hex");
-  let locked = false;
-  try {
-    locked = await acquireLock(redis, reference, lockToken);
-  } catch (error) {
-    logFailure("Could not acquire processing lock", safeErrorCode(error));
-    sendJson(res, 503, { error: STORAGE_ERROR });
-    return;
-  }
-  if (!locked) {
-    logFailure("Duplicate webhook is already being processed");
-    sendJson(res, 503, { error: STORAGE_ERROR }, { "Retry-After": "5" });
-    return;
-  }
-
-  try {
-    const session = await fetchThawaniSession(config, sessionId);
-    if (!session) {
-      sendJson(res, 502, { error: VERIFICATION_ERROR });
-      return;
+export default {
+  async fetch(request) {
+    if (request.method !== "POST") {
+      return jsonResponse({ error: "Method not allowed." }, 405, { Allow: "POST" });
     }
 
-    const rejection = verifyPaidSession(session, sessionId, booking);
-    if (rejection) {
-      logFailure("Session verification rejected", rejection);
-      sendJson(res, 409, { error: VERIFICATION_ERROR });
-      return;
+    let rawResult;
+    try {
+      rawResult = await readRawText(request, MAX_WEBHOOK_BYTES);
+    } catch (error) {
+      logFailure("Could not read raw body", safeErrorCode(error));
+      return jsonResponse({ error: GENERIC_ERROR }, 400);
+    }
+    if (!rawResult.ok) {
+      return jsonResponse(
+        { error: GENERIC_ERROR },
+        rawResult.code === "too_large" ? 413 : 400
+      );
+    }
+    const rawBody = rawResult.raw;
+
+    const config = readConfig();
+    if (!config) {
+      logFailure("Webhook or Thawani environment is not configured");
+      return jsonResponse({ error: GENERIC_ERROR }, 500);
     }
 
-    const now = new Date().toISOString();
-    let bookingChanged = false;
+    const timestamp = (request.headers.get("thawani-timestamp") || "").trim();
+    const signature = request.headers.get("thawani-signature") || "";
+    if (!verifySignature(rawBody, timestamp, signature, config.webhookSecret)) {
+      logFailure("Rejected webhook with invalid signature");
+      return jsonResponse({ error: "Invalid signature." }, 401);
+    }
 
-    if (booking.status !== "paid") {
-      booking.status = "paid";
-      booking.paidAt = booking.paidAt || now;
-      if (session.invoice !== undefined && session.invoice !== null) {
-        booking.thawaniInvoice = String(session.invoice);
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch {
+      return jsonResponse({ error: "Invalid JSON." }, 400);
+    }
+
+    if (
+      !event ||
+      typeof event !== "object" ||
+      Array.isArray(event) ||
+      typeof event.event_type !== "string" ||
+      !event.data ||
+      typeof event.data !== "object" ||
+      Array.isArray(event.data)
+    ) {
+      return jsonResponse({ error: "Invalid event payload." }, 400);
+    }
+
+    if (!HANDLED_EVENTS.has(event.event_type)) {
+      return jsonResponse({ received: true, ignored: true }, 200);
+    }
+
+    const sessionId =
+      typeof event.data.session_id === "string" ? event.data.session_id.trim() : "";
+    if (!sessionId || sessionId.length > 256) {
+      return jsonResponse({ error: "Invalid event payload." }, 400);
+    }
+
+    const redis = readRedisConfig();
+    if (!redis) {
+      logFailure("Booking storage is not configured");
+      return jsonResponse({ error: STORAGE_ERROR }, 503);
+    }
+
+    let reference;
+    let booking;
+    try {
+      reference = await getBookingReferenceBySession(redis, sessionId);
+      if (!reference) {
+        logFailure("No booking linked to Thawani session");
+        return jsonResponse({ error: VERIFICATION_ERROR }, 404);
       }
-      bookingChanged = true;
-    }
-    if (ensureNotificationFlags(booking)) bookingChanged = true;
-
-    if (bookingChanged) {
-      booking.updatedAt = now;
-      if (!(await persistBooking(redis, booking))) {
-        sendJson(res, 503, { error: STORAGE_ERROR });
-        return;
-      }
+      booking = await getBooking(redis, reference);
+    } catch (error) {
+      logFailure("Could not load booking", safeErrorCode(error));
+      return jsonResponse({ error: STORAGE_ERROR }, 503);
     }
 
-    const notificationConfig = readNotificationsConfig();
-    const failedChannels = [];
+    if (!isValidBooking(booking, reference)) {
+      logFailure("Stored booking record is invalid");
+      return jsonResponse({ error: VERIFICATION_ERROR }, 409);
+    }
 
-    for (const channel of NOTIFICATION_CHANNELS) {
-      const flag = booking.notifications[channel];
-      if (flag.status === "sent") continue;
+    const lockToken = randomBytes(16).toString("hex");
+    let locked = false;
+    try {
+      locked = await acquireLock(redis, reference, lockToken);
+    } catch (error) {
+      logFailure("Could not acquire processing lock", safeErrorCode(error));
+      return jsonResponse({ error: STORAGE_ERROR }, 503);
+    }
+    if (!locked) {
+      logFailure("Duplicate webhook is already being processed");
+      return jsonResponse({ error: STORAGE_ERROR }, 503, { "Retry-After": "5" });
+    }
 
-      const result = await sendNotificationChannel(notificationConfig, channel, booking);
-      flag.attempts = Number.isInteger(flag.attempts) ? flag.attempts + 1 : 1;
-      flag.lastAttemptAt = new Date().toISOString();
-
-      if (result.ok) {
-        flag.status = "sent";
-        flag.sentAt = new Date().toISOString();
-        delete flag.lastError;
-      } else {
-        flag.status = "failed";
-        flag.lastError = result.error || "send_failed";
-        failedChannels.push(channel);
-        logFailure("Notification channel failed", `${channel}:${flag.lastError}`);
+    try {
+      const session = await fetchThawaniSession(config, sessionId);
+      if (!session) {
+        return jsonResponse({ error: VERIFICATION_ERROR }, 502);
       }
 
-      booking.updatedAt = new Date().toISOString();
-      if (!(await persistBooking(redis, booking))) {
-        sendJson(res, 503, { error: STORAGE_ERROR });
-        return;
+      const rejection = verifyPaidSession(session, sessionId, booking);
+      if (rejection) {
+        logFailure("Session verification rejected", rejection);
+        return jsonResponse({ error: VERIFICATION_ERROR }, 409);
       }
+
+      const now = new Date().toISOString();
+      let bookingChanged = false;
+
+      if (booking.status !== "paid") {
+        booking.status = "paid";
+        booking.paidAt = booking.paidAt || now;
+        if (session.invoice !== undefined && session.invoice !== null) {
+          booking.thawaniInvoice = String(session.invoice);
+        }
+        bookingChanged = true;
+      }
+      if (ensureNotificationFlags(booking)) bookingChanged = true;
+
+      if (bookingChanged) {
+        booking.updatedAt = now;
+        if (!(await persistBooking(redis, booking))) {
+          return jsonResponse({ error: STORAGE_ERROR }, 503);
+        }
+      }
+
+      const notificationConfig = readNotificationsConfig();
+      const failedChannels = [];
+
+      for (const channel of NOTIFICATION_CHANNELS) {
+        const flag = booking.notifications[channel];
+        if (flag.status === "sent") continue;
+
+        const result = await sendNotificationChannel(notificationConfig, channel, booking);
+        flag.attempts = Number.isInteger(flag.attempts) ? flag.attempts + 1 : 1;
+        flag.lastAttemptAt = new Date().toISOString();
+
+        if (result.ok) {
+          flag.status = "sent";
+          flag.sentAt = new Date().toISOString();
+          delete flag.lastError;
+        } else {
+          flag.status = "failed";
+          flag.lastError = result.error || "send_failed";
+          failedChannels.push(channel);
+          logFailure("Notification channel failed", `${channel}:${flag.lastError}`);
+        }
+
+        booking.updatedAt = new Date().toISOString();
+        if (!(await persistBooking(redis, booking))) {
+          return jsonResponse({ error: STORAGE_ERROR }, 503);
+        }
+      }
+
+      if (failedChannels.length > 0) {
+        logFailure("Notification delivery incomplete", failedChannels.join(","));
+        return jsonResponse({ error: "Notification delivery incomplete." }, 502);
+      }
+
+      return jsonResponse({ received: true }, 200);
+    } finally {
+      await releaseLock(redis, reference, lockToken);
     }
-
-    if (failedChannels.length > 0) {
-      logFailure("Notification delivery incomplete", failedChannels.join(","));
-      sendJson(res, 502, { error: "Notification delivery incomplete." });
-      return;
-    }
-
-    sendJson(res, 200, { received: true });
-  } finally {
-    await releaseLock(redis, reference, lockToken);
-  }
-};
-
-module.exports._private = {
-  verifySignature,
-  verifyPaidSession,
-  isValidBooking,
+  },
 };

@@ -1,52 +1,59 @@
-"use strict";
+/**
+ * Shared web-standard Request/Response helpers for Vercel Functions.
+ *
+ * Vercel's Node.js runtime invokes standalone web handlers with a standard
+ * Request and expects a Response (or a promise resolving to one). Reading the
+ * body through request.text() avoids relying on the Node.js IncomingMessage
+ * stream, which Vercel helper middleware may have already consumed and only
+ * partially restored.
+ */
 
-const DEFAULT_BODY_LIMIT = 16 * 1024;
+const DEFAULT_BODY_LIMIT_BYTES = 16 * 1024;
 
-class BodyError extends Error {
-  constructor(code) {
-    super(code);
-    this.code = code;
-  }
+export function jsonResponse(payload, statusCode = 200, headers = {}) {
+  return new Response(JSON.stringify(payload), {
+    status: statusCode,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
+  });
 }
 
-function sendJson(res, statusCode, payload, headers = {}) {
-  res.statusCode = statusCode;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  for (const [name, value] of Object.entries(headers)) {
-    res.setHeader(name, value);
-  }
-  res.end(JSON.stringify(payload));
-}
-
-async function readRawBody(req, limit = DEFAULT_BODY_LIMIT) {
-  const chunks = [];
-  let size = 0;
-
-  for await (const chunk of req) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += buffer.length;
-    if (size > limit) throw new BodyError("too_large");
-    chunks.push(buffer);
+export async function readRawText(request, limit = DEFAULT_BODY_LIMIT_BYTES) {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    const declaredLength = Number(contentLength);
+    if (Number.isFinite(declaredLength) && declaredLength > limit) {
+      return { ok: false, code: "too_large" };
+    }
   }
 
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-async function readJsonBody(req, limit = DEFAULT_BODY_LIMIT) {
-  const raw = await readRawBody(req, limit);
-  if (!raw.trim()) return { ok: false, code: "empty" };
+  let raw;
   try {
-    return { ok: true, value: JSON.parse(raw), raw };
+    raw = await request.text();
+  } catch {
+    return { ok: false, code: "unreadable" };
+  }
+
+  if (Buffer.byteLength(raw, "utf8") > limit) {
+    return { ok: false, code: "too_large" };
+  }
+
+  return { ok: true, raw };
+}
+
+export async function readJsonRequest(request, limit = DEFAULT_BODY_LIMIT_BYTES) {
+  const result = await readRawText(request, limit);
+  if (!result.ok) return result;
+  if (!result.raw.trim()) return { ok: false, code: "empty" };
+
+  try {
+    return { ok: true, value: JSON.parse(result.raw), raw: result.raw };
   } catch {
     return { ok: false, code: "invalid_json" };
   }
 }
 
-module.exports = {
-  BodyError,
-  DEFAULT_BODY_LIMIT,
-  readJsonBody,
-  readRawBody,
-  sendJson,
-};
+export { DEFAULT_BODY_LIMIT_BYTES };

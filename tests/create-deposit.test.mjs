@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import handler from "../api/create-deposit.js";
+import { normalizePhone } from "../api/_lib/validation.js";
 import {
   TEST_PUBLIC,
   TEST_SECRET,
@@ -8,10 +9,6 @@ import {
   startDepositServices,
   withEnv,
 } from "./helpers.mjs";
-
-const require = createRequire(import.meta.url);
-const handler = require("../api/create-deposit.js");
-const { normalizePhone } = require("../api/_lib/validation.js");
 
 const GENERIC_ERROR = "We couldn't start the payment right now. Please try again.";
 

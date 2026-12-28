@@ -1,30 +1,29 @@
-"use strict";
-
 /**
  * Creates a fresh Thawani Pay checkout session for the fixed OMR 10
  * advance-booking deposit for Mahva's clients.
  *
- * The amount, product, metadata staff/purpose and return URLs are fixed on the
- * server. Customer details are validated, normalised and stored in Upstash
- * Redis as a pending booking before payment starts. The only client-selectable
- * option is the language (`ar` or `en`, default `en`), which maps to a fixed
- * local deposit path. Prices, services, branches, dates and times from the
- * request are ignored.
+ * Vercel Functions web-standard handler: receives a Request and returns a
+ * Response. The amount, product, metadata staff/purpose and return URLs are
+ * fixed on the server. Customer details are validated, normalised and stored
+ * in Upstash Redis as a pending booking before payment starts. The only
+ * client-selectable option is the language (`ar` or `en`, default `en`), which
+ * maps to a fixed local deposit path. Prices, services, branches, dates and
+ * times from the request are ignored.
  */
 
-const crypto = require("node:crypto");
-const { BodyError, readJsonBody, sendJson } = require("./_lib/http");
-const {
+import { randomBytes } from "node:crypto";
+import { readJsonRequest, jsonResponse } from "./_lib/http.js";
+import {
   deleteBooking,
   linkSession,
   readRedisConfig,
   saveBooking,
-} = require("./_lib/redis");
-const {
+} from "./_lib/redis.js";
+import {
   DEPOSIT_AMOUNT_BAISA,
   normalizeLanguage,
   validateDepositForm,
-} = require("./_lib/validation");
+} from "./_lib/validation.js";
 
 const DEFAULT_API_BASE = "https://checkout.thawani.om/api/v1";
 const DEFAULT_CHECKOUT_BASE = "https://checkout.thawani.om";
@@ -67,9 +66,9 @@ function safeErrorCode(error) {
   return /^[a-z0-9_]+$/.test(message) ? message : "unknown_error";
 }
 
-function readLanguage(req) {
+function readLanguage(request) {
   try {
-    const requestUrl = new URL(req.url || "/", "http://localhost");
+    const requestUrl = new URL(request.url);
     return normalizeLanguage(requestUrl.searchParams.get("lang"), "en");
   } catch {
     return "en";
@@ -145,136 +144,117 @@ async function discardPendingBooking(redis, reference) {
   }
 }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== "POST") {
-    sendJson(res, 405, { error: "Method not allowed." }, { Allow: "POST" });
-    return;
-  }
-
-  const config = readConfig();
-  if (!config) {
-    logFailure("Payment environment is not configured");
-    sendJson(res, 500, { error: GENERIC_ERROR });
-    return;
-  }
-
-  // Storage must be available before a checkout session is created, otherwise
-  // a verified payment could not be linked to a booking later.
-  const redis = readRedisConfig();
-  if (!redis) {
-    logFailure("Booking storage is not configured");
-    sendJson(res, 503, { error: STORAGE_ERROR });
-    return;
-  }
-
-  let body;
-  try {
-    body = await readJsonBody(req);
-  } catch (error) {
-    if (error instanceof BodyError) {
-      sendJson(res, 413, { error: VALIDATION_ERROR });
-      return;
+export default {
+  async fetch(request) {
+    if (request.method !== "POST") {
+      return jsonResponse({ error: "Method not allowed." }, 405, { Allow: "POST" });
     }
-    logFailure("Could not read request body", safeErrorCode(error));
-    sendJson(res, 400, { error: VALIDATION_ERROR });
-    return;
-  }
 
-  if (!body.ok) {
-    sendJson(res, 400, { error: VALIDATION_ERROR });
-    return;
-  }
+    const config = readConfig();
+    if (!config) {
+      logFailure("Payment environment is not configured");
+      return jsonResponse({ error: GENERIC_ERROR }, 500);
+    }
 
-  const validated = validateDepositForm(body.value);
-  if (!validated.ok) {
-    sendJson(res, 400, { error: VALIDATION_ERROR });
-    return;
-  }
+    // Storage must be available before a checkout session is created, otherwise
+    // a verified payment could not be linked to a booking later.
+    const redis = readRedisConfig();
+    if (!redis) {
+      logFailure("Booking storage is not configured");
+      return jsonResponse({ error: STORAGE_ERROR }, 503);
+    }
 
-  const customer = validated.value;
-  const language = normalizeLanguage(customer.language, readLanguage(req));
-  const reference = `mahva-deposit-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
-  const booking = createPendingBooking(reference, customer, language);
+    let body;
+    try {
+      body = await readJsonRequest(request);
+    } catch (error) {
+      logFailure("Could not read request body", safeErrorCode(error));
+      return jsonResponse({ error: VALIDATION_ERROR }, 400);
+    }
 
-  try {
-    await saveBooking(redis, booking);
-  } catch (error) {
-    logFailure("Could not persist pending booking", safeErrorCode(error));
-    sendJson(res, 503, { error: STORAGE_ERROR });
-    return;
-  }
+    if (!body.ok) {
+      const status = body.code === "too_large" ? 413 : 400;
+      return jsonResponse({ error: VALIDATION_ERROR }, status);
+    }
 
-  const sessionPayload = buildSessionPayload(config, reference, customer, language);
+    const validated = validateDepositForm(body.value);
+    if (!validated.ok) {
+      return jsonResponse({ error: VALIDATION_ERROR }, 400);
+    }
 
-  let upstream;
-  try {
-    upstream = await fetch(`${config.apiBase}/checkout/session`, {
-      method: "POST",
-      headers: {
-        "thawani-api-key": config.secretKey,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "User-Agent": "CrystalBeautyCenter/1.0 (+https://crystalbeautycenter.com)",
-      },
-      body: JSON.stringify(sessionPayload),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const name = error && error.name ? error.name : "Error";
-    logFailure("Thawani request failed", name);
-    await discardPendingBooking(redis, reference);
-    sendJson(res, 502, { error: GENERIC_ERROR });
-    return;
-  }
+    const customer = validated.value;
+    const language = normalizeLanguage(customer.language, readLanguage(request));
+    const reference = `mahva-deposit-${Date.now()}-${randomBytes(6).toString("hex")}`;
+    const booking = createPendingBooking(reference, customer, language);
 
-  let payload = null;
-  try {
-    payload = await upstream.json();
-  } catch {
-    logFailure("Thawani response was not JSON", `status=${upstream.status}`);
-    await discardPendingBooking(redis, reference);
-    sendJson(res, 502, { error: GENERIC_ERROR });
-    return;
-  }
+    try {
+      await saveBooking(redis, booking);
+    } catch (error) {
+      logFailure("Could not persist pending booking", safeErrorCode(error));
+      return jsonResponse({ error: STORAGE_ERROR }, 503);
+    }
 
-  const sessionId = payload && payload.data && payload.data.session_id;
-  if (
-    !upstream.ok ||
-    !payload ||
-    payload.success !== true ||
-    typeof sessionId !== "string" ||
-    !sessionId.trim()
-  ) {
-    logFailure("Thawani rejected the session", `status=${upstream.status}`);
-    await discardPendingBooking(redis, reference);
-    sendJson(res, 502, { error: GENERIC_ERROR });
-    return;
-  }
+    const sessionPayload = buildSessionPayload(config, reference, customer, language);
 
-  const cleanSessionId = sessionId.trim();
-  booking.sessionId = cleanSessionId;
-  booking.updatedAt = new Date().toISOString();
+    let upstream;
+    try {
+      upstream = await fetch(`${config.apiBase}/checkout/session`, {
+        method: "POST",
+        headers: {
+          "thawani-api-key": config.secretKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "User-Agent": "CrystalBeautyCenter/1.0 (+https://crystalbeautycenter.com)",
+        },
+        body: JSON.stringify(sessionPayload),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const name = error && error.name ? error.name : "Error";
+      logFailure("Thawani request failed", name);
+      await discardPendingBooking(redis, reference);
+      return jsonResponse({ error: GENERIC_ERROR }, 502);
+    }
 
-  try {
-    await saveBooking(redis, booking);
-    await linkSession(redis, cleanSessionId, reference);
-  } catch (error) {
-    logFailure("Could not link Thawani session to booking", safeErrorCode(error));
-    await discardPendingBooking(redis, reference);
-    sendJson(res, 502, { error: GENERIC_ERROR });
-    return;
-  }
+    let payload = null;
+    try {
+      payload = await upstream.json();
+    } catch {
+      logFailure("Thawani response was not JSON", `status=${upstream.status}`);
+      await discardPendingBooking(redis, reference);
+      return jsonResponse({ error: GENERIC_ERROR }, 502);
+    }
 
-  const checkoutUrl =
-    `${config.checkoutBase}/pay/${encodeURIComponent(cleanSessionId)}` +
-    `?key=${encodeURIComponent(config.publicKey)}`;
+    const sessionId = payload && payload.data && payload.data.session_id;
+    if (
+      !upstream.ok ||
+      !payload ||
+      payload.success !== true ||
+      typeof sessionId !== "string" ||
+      !sessionId.trim()
+    ) {
+      logFailure("Thawani rejected the session", `status=${upstream.status}`);
+      await discardPendingBooking(redis, reference);
+      return jsonResponse({ error: GENERIC_ERROR }, 502);
+    }
 
-  sendJson(res, 200, { checkoutUrl, reference });
-};
+    const cleanSessionId = sessionId.trim();
+    booking.sessionId = cleanSessionId;
+    booking.updatedAt = new Date().toISOString();
 
-module.exports._private = {
-  GENERIC_ERROR,
-  STORAGE_ERROR,
-  VALIDATION_ERROR,
-  buildSessionPayload,
+    try {
+      await saveBooking(redis, booking);
+      await linkSession(redis, cleanSessionId, reference);
+    } catch (error) {
+      logFailure("Could not link Thawani session to booking", safeErrorCode(error));
+      await discardPendingBooking(redis, reference);
+      return jsonResponse({ error: GENERIC_ERROR }, 502);
+    }
+
+    const checkoutUrl =
+      `${config.checkoutBase}/pay/${encodeURIComponent(cleanSessionId)}` +
+      `?key=${encodeURIComponent(config.publicKey)}`;
+
+    return jsonResponse({ checkoutUrl, reference }, 200);
+  },
 };

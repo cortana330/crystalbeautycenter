@@ -369,7 +369,7 @@ async function sendNotificationChannel(config, channel, booking) {
   }
 }
 
-module.exports = {
+export {
   DEFAULT_WHATSAPP_SALON_NUMBER,
   DEFAULT_WHATSAPP_VERSION,
   EMAIL_SUBJECT_EN,

@@ -34,6 +34,8 @@ Open `http://127.0.0.1:4173/`.
 
 ### Flow
 
+Both API handlers are standalone Vercel web-standard Functions (`export default { fetch(request) }`): they receive a standard `Request` and return a `Response`. `package.json` sets `"type": "module"` so the `.js` files under `api/` run as native ESM locally and on Vercel. Request bodies are read with `request.text()` (raw bytes for webhook signature verification) rather than the Node.js `IncomingMessage` stream, because Vercel helper middleware may consume that stream before a Node-style handler sees it.
+
 1. `/deposit` (`deposit.html`) and `/ar/deposit` (`ar/deposit.html`) collect the customer's full name, WhatsApp phone, email and explicit consent to receive payment and booking updates via WhatsApp and email. There are no branch, service, date, time or price inputs. The copy states clearly that receiving the OMR 10 deposit does not confirm an appointment, that the final appointment still requires Crystal Beauty Center confirmation, and that WhatsApp and email updates are sent only after verified payment. Both pages stay `noindex` and unlinked.
 2. `api/create-deposit.js` accepts validated JSON (`fullName`, `phone`, `email`, `consent`, optional `language` `en`/`ar`), normalises Omani local and international phone numbers to E.164, creates a unique `mahva-deposit-*` booking reference, persists a pending booking record in Upstash Redis, passes customer name/phone/email/reference/language/consent in Thawani `metadata`, and creates a Thawani session with the fixed server-side amount of 10000 baisa (OMR 10). Client-supplied prices, products, branches, services, dates or times are ignored. Missing Redis configuration returns `503` before payment; invalid input returns `400`; Thawani failures return the existing generic `502`.
 3. Thawani calls `POST https://crystalbeautycenter.com/api/thawani/webhook` (set this URL in the Thawani merchant portal and use the same secret in `THAWANI_WEBHOOK_SECRET`). Subscribed paid events include `checkout.completed`.
@@ -111,7 +113,7 @@ Optional test-only base overrides: `THAWANI_API_BASE`, `THAWANI_CHECKOUT_BASE`, 
  ## Maintenance notes
 
 - `wwwverify*.json` files are local domain-verification scratch output (they contain signed URLs). They are ignored by Git and by Vercel; keep them outside the project.
-- No build step, package manager or framework is used. Edit the HTML, CSS and JS directly.
+- No build step, npm dependencies or framework are used. Edit the HTML, CSS and JS directly. `package.json` exists only to set `"type": "module"` for the ESM Vercel Functions in `api/` and the Node tests.
 - Bilingual setup: English pages are `/` (`index.html`) and `/deposit` (`deposit.html`); Arabic pages are `/ar` (`ar.html`) and `/ar/deposit` (`ar/deposit.html`). The top-level `ar.html` file plus Vercel `cleanUrls: true` is what makes `/ar` resolve; do not move it into a folder without re-checking the route. Each page links to its counterpart with a header language switch (`English` / `العربية`) and `hreflang` alternates (`en`, `ar`, `x-default`). `sitemap.xml` lists `/` and `/ar` only — the `noindex` deposit pages are deliberately excluded.
 - Arabic pages set `<html lang="ar" dir="rtl">`, load `assets/css/rtl.css` after `styles.css` (and `deposit.css` on the deposit page), and use Noto Kufi Arabic for headings and Noto Sans Arabic for body text. `assets/js/site.js` and `assets/js/deposit.js` detect `document.documentElement.lang` to localize status messages, menu labels, tab announcements and RTL arrow-key behaviour. All Arabic copy uses Modern Standard Arabic and “كريستال بيوتي سنتر” / “ماهفا”; the logo artwork keeps the English brand name.
 - `404.html` carries both the English 404 message and an Arabic section with a link to `/ar`.
@@ -133,6 +135,7 @@ deposit.html          ar/deposit.html
 api/thawani/webhook.js
 api/_lib/http.js      api/_lib/redis.js
 api/_lib/validation.js api/_lib/notifications.js
+package.json          ("type": "module")
 assets/css/styles.css
 assets/css/rtl.css
 assets/css/deposit.css
