@@ -1,5 +1,6 @@
 # Local secrets (never commit)
 /Github PAT.txt
+Crystal.txt
 .env
 .env.*
 
