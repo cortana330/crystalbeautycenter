@@ -13,6 +13,11 @@ export const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url
 
 export const TEST_SECRET = "sk_test_secret_do_not_leak";
 export const TEST_PUBLIC = "pk_test_public";
+export const TEST_WEBHOOK_SECRET = "whsec_test_webhook_secret";
+export const TEST_UPSTASH_TOKEN = "test_upstash_token_do_not_leak";
+export const TEST_RESEND_KEY = "re_test_resend_key_do_not_leak";
+export const TEST_WHATSAPP_TOKEN = "test_whatsapp_token_do_not_leak";
+export const TEST_WHATSAPP_PHONE_ID = "123456789012345";
 
 export function withEnv(overrides, fn) {
   const previous = new Map();
@@ -59,6 +64,22 @@ export async function startMockThawani() {
 
   const requests = [];
   const checkoutRequests = [];
+  const sessionRequests = [];
+  let sessionResponder = async (record) => ({
+    status: 200,
+    body: {
+      success: true,
+      code: 2005,
+      description: "Checkout session retrieved",
+      data: {
+        session_id: record.sessionId,
+        client_reference_id: "mahva-deposit-test",
+        payment_status: "paid",
+        currency: "OMR",
+        total_amount: 10000,
+      },
+    },
+  });
 
   const server = http.createServer(async (req, res) => {
     const chunks = [];
@@ -77,6 +98,19 @@ export async function startMockThawani() {
       requests.push(record);
 
       const result = await responder(record);
+      if (result.delayMs) await new Promise((resolve) => setTimeout(resolve, result.delayMs));
+      res.statusCode = result.status ?? 200;
+      res.setHeader("Content-Type", "application/json");
+      if (typeof result.raw === "string") res.end(result.raw);
+      else res.end(JSON.stringify(result.body));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/checkout/session/")) {
+      const sessionId = decodeURIComponent(url.pathname.slice("/checkout/session/".length));
+      const record = { method: req.method, url: req.url, headers: req.headers, sessionId };
+      sessionRequests.push(record);
+      const result = await sessionResponder(record);
       if (result.delayMs) await new Promise((resolve) => setTimeout(resolve, result.delayMs));
       res.statusCode = result.status ?? 200;
       res.setHeader("Content-Type", "application/json");
@@ -108,15 +142,241 @@ export async function startMockThawani() {
     url: `http://127.0.0.1:${port}`,
     requests,
     checkoutRequests,
+    sessionRequests,
+    setResponder(fn) {
+      responder = fn;
+    },
+    setSessionResponder(fn) {
+      sessionResponder = fn;
+    },
+    reset() {
+      requests.length = 0;
+      checkoutRequests.length = 0;
+      sessionRequests.length = 0;
+    },
+    close: () => closeServer(server),
+  };
+}
+
+/** Small in-memory Upstash Redis REST mock (JSON command arrays at POST /). */
+export async function startMockRedis() {
+  const store = new Map();
+  const requests = [];
+  let failing = false;
+  let failNext = 0;
+
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const rawBody = Buffer.concat(chunks).toString("utf8");
+
+    if (req.method !== "POST") {
+      res.statusCode = 405;
+      res.end(JSON.stringify({ error: "method not allowed" }));
+      return;
+    }
+
+    let args = null;
+    try {
+      args = JSON.parse(rawBody);
+    } catch {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: "bad json" }));
+      return;
+    }
+
+    requests.push({ headers: req.headers, args });
+    if (failing || failNext > 0) {
+      if (failNext > 0) failNext -= 1;
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ error: "mock redis failure" }));
+      return;
+    }
+
+    const [command, key, value, ...rest] = Array.isArray(args) ? args : [];
+    let result = null;
+
+    if (command === "GET") {
+      result = store.has(key) ? store.get(key) : null;
+    } else if (command === "SET") {
+      const nx = rest.includes("NX");
+      if (nx && store.has(key)) {
+        result = null;
+      } else {
+        store.set(key, value);
+        result = "OK";
+      }
+    } else if (command === "DEL") {
+      result = store.delete(key) ? 1 : 0;
+    } else {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: "unsupported command" }));
+      return;
+    }
+
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ result }));
+  });
+
+  const port = await listen(server);
+  return {
+    url: `http://127.0.0.1:${port}`,
+    store,
+    requests,
+    setFailing(value) {
+      failing = Boolean(value);
+    },
+    failNextCommands(count) {
+      failNext = count;
+    },
+    getJson(key) {
+      const raw = store.get(key);
+      return raw === undefined ? null : JSON.parse(raw);
+    },
+    reset() {
+      store.clear();
+      requests.length = 0;
+      failing = false;
+      failNext = 0;
+    },
+    close: () => closeServer(server),
+  };
+}
+
+/** Resend API mock (POST /emails). */
+export async function startMockResend() {
+  const requests = [];
+  let responder = async () => ({
+    status: 200,
+    body: { id: "email_test_123" },
+  });
+
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const rawBody = Buffer.concat(chunks).toString("utf8");
+    const url = new URL(req.url, "http://127.0.0.1");
+
+    if (req.method === "POST" && url.pathname === "/emails") {
+      let body = null;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        body = null;
+      }
+      const record = { method: req.method, url: req.url, headers: req.headers, body, rawBody };
+      requests.push(record);
+      const result = await responder(record);
+      if (result.delayMs) await new Promise((resolve) => setTimeout(resolve, result.delayMs));
+      res.statusCode = result.status ?? 200;
+      res.setHeader("Content-Type", "application/json");
+      if (typeof result.raw === "string") res.end(result.raw);
+      else res.end(JSON.stringify(result.body));
+      return;
+    }
+
+    res.statusCode = 404;
+    res.end("not found");
+  });
+
+  const port = await listen(server);
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
     setResponder(fn) {
       responder = fn;
     },
     reset() {
       requests.length = 0;
-      checkoutRequests.length = 0;
     },
     close: () => closeServer(server),
   };
+}
+
+/** WhatsApp Cloud API mock (POST /<version>/<phone-number-id>/messages). */
+export async function startMockWhatsApp() {
+  const requests = [];
+  let responder = async () => ({
+    status: 200,
+    body: { messages: [{ id: "wamid.test.123" }] },
+  });
+
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const rawBody = Buffer.concat(chunks).toString("utf8");
+    const url = new URL(req.url, "http://127.0.0.1");
+
+    if (req.method === "POST" && /^\/v\d+\.\d+\/[^/]+\/messages$/.test(url.pathname)) {
+      let body = null;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        body = null;
+      }
+      const record = { method: req.method, url: req.url, headers: req.headers, body, rawBody };
+      requests.push(record);
+      const result = await responder(record);
+      if (result.delayMs) await new Promise((resolve) => setTimeout(resolve, result.delayMs));
+      res.statusCode = result.status ?? 200;
+      res.setHeader("Content-Type", "application/json");
+      if (typeof result.raw === "string") res.end(result.raw);
+      else res.end(JSON.stringify(result.body));
+      return;
+    }
+
+    res.statusCode = 404;
+    res.end("not found");
+  });
+
+  const port = await listen(server);
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    setResponder(fn) {
+      responder = fn;
+    },
+    reset() {
+      requests.length = 0;
+    },
+    close: () => closeServer(server),
+  };
+}
+
+/** Starts Thawani + Upstash mocks and returns env overrides for the deposit API. */
+export async function startDepositServices() {
+  const thawani = await startMockThawani();
+  const redis = await startMockRedis();
+  return {
+    thawani,
+    redis,
+    env(overrides = {}) {
+      return {
+        THAWANI_SECRET_KEY: TEST_SECRET,
+        THAWANI_PUBLIC_KEY: TEST_PUBLIC,
+        THAWANI_API_BASE: thawani.url,
+        THAWANI_CHECKOUT_BASE: undefined,
+        SITE_URL: undefined,
+        UPSTASH_REDIS_REST_URL: redis.url,
+        UPSTASH_REDIS_REST_TOKEN: TEST_UPSTASH_TOKEN,
+        ...overrides,
+      };
+    },
+    async close() {
+      await Promise.all([thawani.close(), redis.close()]);
+    },
+  };
+}
+
+/** Signs a raw webhook body using the official Thawani HMAC-SHA256 scheme. */
+export function signThawaniWebhook(rawBody, timestamp, secret = TEST_WEBHOOK_SECRET) {
+  const crypto = createRequire(import.meta.url)("node:crypto");
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${rawBody}-${timestamp}`, "utf8")
+    .digest("hex");
 }
 
 function loadSecurityHeaders() {
@@ -175,6 +435,17 @@ export async function startAppServer() {
       return;
     }
 
+    if (pathname === "/api/thawani/webhook") {
+      const webhookHandler = require("../api/thawani/webhook.js");
+      try {
+        await webhookHandler(req, res);
+      } catch {
+        res.statusCode = 500;
+        res.end("Internal Server Error");
+      }
+      return;
+    }
+
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.statusCode = 405;
       res.end("Method Not Allowed");
@@ -219,7 +490,7 @@ export async function invokeHandler(handler, { method = "POST", headers = {}, bo
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       method,
       headers,
-      body,
+      body: method === "GET" || method === "HEAD" ? undefined : body,
     });
     const text = await response.text();
     let json = null;

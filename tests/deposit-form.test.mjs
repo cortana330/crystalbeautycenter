@@ -1,0 +1,148 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { repoRoot } from "./helpers.mjs";
+
+const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath), "utf8");
+
+test("deposit pages: bilingual booking forms, no price/booking inputs, noindex and copy requirements", () => {
+  const en = read("deposit.html");
+  const ar = read("ar/deposit.html");
+  const enHome = read("index.html");
+  const arHome = read("ar.html");
+  const sitemap = read("sitemap.xml");
+
+  const requireInBoth = (patterns, label) => {
+    for (const pattern of patterns) {
+      assert.match(en, pattern, `EN ${label}`);
+      assert.match(ar, pattern, `AR ${label}`);
+    }
+  };
+
+  requireInBoth(
+    [
+      /<meta name="robots" content="noindex, follow">/,
+      /<html lang="(?:en|ar)"(?: dir="rtl")?>/,
+      /<form class="deposit-form" data-deposit-form novalidate>/,
+      /<input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">/,
+      /<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32"[^>]* required aria-describedby="deposit-phone-hint deposit-phone-error">/,
+      /<input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254"[^>]* required aria-describedby="deposit-email-error">/,
+      /<input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">/,
+      /<label for="deposit-name">/,
+      /<label for="deposit-phone">/,
+      /<label for="deposit-email">/,
+      /<label for="deposit-consent">/,
+      /<p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden><\/p>/,
+      /<p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden><\/p>/,
+      /<p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden><\/p>/,
+      /<p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden><\/p>/,
+      /data-deposit-status role="status" aria-live="polite"/,
+      /<script src="\/assets\/js\/deposit\.js" defer><\/script>/,
+      /href="https:\/\/wa\.me\/96871500881"/,
+      /deposit-whatsapp-cta/,
+    ],
+    "form and accessibility markup"
+  );
+
+  // Exactly the four customer fields; no branch, service, date, time or price inputs.
+  for (const [label, html] of [
+    ["EN", en],
+    ["AR", ar],
+  ]) {
+    assert.equal((html.match(/<form\b/g) || []).length, 1, `${label} should have one form`);
+    assert.equal((html.match(/<input\b/g) || []).length, 4, `${label} should have four inputs`);
+    assert.equal((html.match(/<select\b/g) || []).length, 0, `${label} should have no select`);
+    assert.equal((html.match(/<textarea\b/g) || []).length, 0, `${label} should have no textarea`);
+    for (const name of ["fullName", "phone", "email", "consent"]) {
+      assert.equal(
+        (html.match(new RegExp(`name="${name}"`, "g")) || []).length,
+        1,
+        `${label} should have one ${name} input`
+      );
+    }
+    for (const forbidden of [
+      'name="branch"',
+      'name="service"',
+      'name="date"',
+      'name="time"',
+      'name="price"',
+      'name="amount"',
+      'name="staff"',
+      'type="hidden"',
+      'type="number"',
+    ]) {
+      assert.ok(!html.includes(forbidden), `${label} must not include ${forbidden}`);
+    }
+    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), `${label} must not use inline scripts`);
+  }
+
+  // Fixed OMR 10 is displayed, plus clear consent and confirmation copy.
+  assert.ok(en.includes("OMR 10"));
+  assert.ok(ar.includes("10 ر.ع."));
+  assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email."));
+  assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني."));
+  assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
+  assert.ok(ar.includes("استلام العربون لا يؤكد موعدك"));
+  assert.ok(en.includes("After the payment is verified"));
+  assert.ok(ar.includes("بعد التحقق من الدفع"));
+  assert.ok(en.includes("Payment and booking updates are sent by WhatsApp and email only after the payment is verified."));
+  assert.ok(ar.includes("تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني فقط بعد التحقق من الدفع."));
+  assert.ok(en.includes("Crystal Beauty Center confirms your final appointment separately after verifying the payment."));
+  assert.ok(ar.includes("تؤكد كريستال بيوتي سنتر موعدك النهائي بشكل منفصل بعد التحقق من الدفع."));
+  assert.ok(!/payment (?:was |has been )?(?:received|confirmed|verified)/i.test(en));
+  assert.ok(!en.includes("Mahva verifies"));
+  assert.ok(!ar.includes("Mahva"));
+  assert.ok(!ar.includes("Crystal Beauty Center"));
+
+  // Deposit pages stay out of homepage links and the sitemap.
+  assert.ok(!enHome.includes('href="/deposit"'));
+  assert.ok(!arHome.includes('href="/ar/deposit"'));
+  assert.ok(!sitemap.includes("/deposit"));
+});
+
+test("deposit client script: localized validation, consent and safe API payload", () => {
+  const js = read("assets/js/deposit.js");
+
+  for (const expected of [
+    "Please enter your full name.",
+    "Please enter your WhatsApp phone number.",
+    "Please enter a valid email address.",
+    "Please agree to receive payment and booking updates via WhatsApp and email.",
+    "Please review the highlighted fields below.",
+    "يرجى إدخال الاسم الكامل.",
+    "يرجى إدخال رقم الواتساب.",
+    "يرجى إدخال بريد إلكتروني صحيح.",
+    "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
+    "يرجى مراجعة الحقول المحددة أدناه.",
+  ]) {
+    assert.ok(js.includes(expected), `deposit.js should include localized message: ${expected}`);
+  }
+
+  // Payload contains only validated form data; price is never client-supplied.
+  const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);
+  assert.ok(bodyMatch, "deposit.js should serialize a JSON request body");
+  const bodyKeys = [...bodyMatch[1].matchAll(/(\w+):/g)].map((match) => match[1]);
+  assert.deepEqual(bodyKeys.sort(), ["consent", "email", "fullName", "language", "phone"]);
+
+  assert.ok(js.includes('"/api/create-deposit?lang=ar"'));
+  assert.ok(js.includes('"/api/create-deposit"'));
+  assert.match(js, /window\.location\.assign\(checkoutUrl\.href\)/);
+  assert.ok(!/amount|price|unit_amount|products/.test(bodyMatch[1]));
+
+  // No server secrets or provider tokens in any client-side asset.
+  const clientFiles = ["deposit.html", "ar/deposit.html", "assets/js/deposit.js"];
+  for (const file of clientFiles) {
+    const content = read(file);
+    for (const secretName of [
+      "THAWANI_SECRET_KEY",
+      "THAWANI_PUBLIC_KEY",
+      "THAWANI_WEBHOOK_SECRET",
+      "UPSTASH_REDIS_REST_TOKEN",
+      "RESEND_API_KEY",
+      "WHATSAPP_ACCESS_TOKEN",
+    ]) {
+      assert.ok(!content.includes(secretName), `${file} must not reference ${secretName}`);
+    }
+  }
+});

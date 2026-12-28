@@ -4,24 +4,38 @@
  * Creates a fresh Thawani Pay checkout session for the fixed OMR 10
  * advance-booking deposit for Mahva's clients.
  *
- * The amount, product and return URLs are fixed on the server. The only
- * client-selectable option is the return language (`?lang=ar` or `?lang=en`,
- * default `en`), which maps to a fixed local deposit path. Any request body
- * sent by the browser is intentionally ignored.
+ * The amount, product, metadata staff/purpose and return URLs are fixed on the
+ * server. Customer details are validated, normalised and stored in Upstash
+ * Redis as a pending booking before payment starts. The only client-selectable
+ * option is the language (`ar` or `en`, default `en`), which maps to a fixed
+ * local deposit path. Prices, services, branches, dates and times from the
+ * request are ignored.
  */
 
 const crypto = require("node:crypto");
+const { BodyError, readJsonBody, sendJson } = require("./_lib/http");
+const {
+  deleteBooking,
+  linkSession,
+  readRedisConfig,
+  saveBooking,
+} = require("./_lib/redis");
+const {
+  DEPOSIT_AMOUNT_BAISA,
+  normalizeLanguage,
+  validateDepositForm,
+} = require("./_lib/validation");
 
 const DEFAULT_API_BASE = "https://checkout.thawani.om/api/v1";
 const DEFAULT_CHECKOUT_BASE = "https://checkout.thawani.om";
 const DEFAULT_SITE_URL = "https://crystalbeautycenter.com";
 
-const DEPOSIT_AMOUNT_BAISA = 10000;
 const SESSION_EXPIRY_MINUTES = 60;
 const UPSTREAM_TIMEOUT_MS = 10000;
 
 const GENERIC_ERROR = "We couldn't start the payment right now. Please try again.";
-const SUPPORTED_LANGUAGES = new Set(["ar", "en"]);
+const VALIDATION_ERROR = "Please check your booking details and try again.";
+const STORAGE_ERROR = "Booking service is temporarily unavailable. Please try again.";
 
 function normalizeBase(value, fallback) {
   const raw = typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -43,32 +57,39 @@ function readConfig() {
   };
 }
 
-function sendJson(res, statusCode, payload, headers = {}) {
-  res.statusCode = statusCode;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  for (const [name, value] of Object.entries(headers)) {
-    res.setHeader(name, value);
-  }
-  res.end(JSON.stringify(payload));
-}
-
 function logFailure(stage, detail) {
   const suffix = detail ? ` (${detail})` : "";
   console.error(`[create-deposit] ${stage}${suffix}`);
 }
 
+function safeErrorCode(error) {
+  const message = error && typeof error.message === "string" ? error.message : "";
+  return /^[a-z0-9_]+$/.test(message) ? message : "unknown_error";
+}
+
 function readLanguage(req) {
   try {
     const requestUrl = new URL(req.url || "/", "http://localhost");
-    const language = requestUrl.searchParams.get("lang");
-    return SUPPORTED_LANGUAGES.has(language) ? language : "en";
+    return normalizeLanguage(requestUrl.searchParams.get("lang"), "en");
   } catch {
     return "en";
   }
 }
 
-function buildSessionPayload(config, reference, language) {
+function buildMetadata(reference, customer, language) {
+  return {
+    staff: "Mahva",
+    purpose: "Advance booking deposit",
+    booking_reference: reference,
+    customer_name: customer.fullName,
+    customer_phone: customer.phone,
+    customer_email: customer.email,
+    language,
+    consent: customer.consent ? "true" : "false",
+  };
+}
+
+function buildSessionPayload(config, reference, customer, language) {
   const returnBase = `${config.siteUrl}${language === "ar" ? "/ar/deposit" : "/deposit"}`;
   const productName = language === "ar" ? "عربون حجز ماهفا" : "Mahva Booking Deposit";
   return {
@@ -83,27 +104,52 @@ function buildSessionPayload(config, reference, language) {
     ],
     success_url: `${returnBase}?payment=success`,
     cancel_url: `${returnBase}?payment=cancelled`,
-    metadata: {
-      staff: "Mahva",
-      purpose: "Advance booking deposit",
-    },
+    metadata: buildMetadata(reference, customer, language),
     expire_in_minutes: SESSION_EXPIRY_MINUTES,
   };
 }
 
+function createPendingBooking(reference, customer, language) {
+  const now = new Date().toISOString();
+  return {
+    reference,
+    status: "pending",
+    sessionId: null,
+    customer: {
+      fullName: customer.fullName,
+      phone: customer.phone,
+      email: customer.email,
+    },
+    language,
+    consent: true,
+    amountBaisa: DEPOSIT_AMOUNT_BAISA,
+    currency: "OMR",
+    createdAt: now,
+    updatedAt: now,
+    paidAt: null,
+    thawaniInvoice: null,
+    notifications: {
+      emailSalon: { status: "pending", attempts: 0 },
+      emailCustomer: { status: "pending", attempts: 0 },
+      whatsappSalon: { status: "pending", attempts: 0 },
+      whatsappCustomer: { status: "pending", attempts: 0 },
+    },
+  };
+}
+
+async function discardPendingBooking(redis, reference) {
+  try {
+    await deleteBooking(redis, reference);
+  } catch {
+    // Best-effort cleanup only.
+  }
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
-    sendJson(
-      res,
-      405,
-      { error: "Method not allowed." },
-      { Allow: "POST" }
-    );
+    sendJson(res, 405, { error: "Method not allowed." }, { Allow: "POST" });
     return;
   }
-
-  // Drain any request body without reading or trusting it (amount is fixed).
-  if (typeof req.resume === "function") req.resume();
 
   const config = readConfig();
   if (!config) {
@@ -112,8 +158,53 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // Storage must be available before a checkout session is created, otherwise
+  // a verified payment could not be linked to a booking later.
+  const redis = readRedisConfig();
+  if (!redis) {
+    logFailure("Booking storage is not configured");
+    sendJson(res, 503, { error: STORAGE_ERROR });
+    return;
+  }
+
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 413, { error: VALIDATION_ERROR });
+      return;
+    }
+    logFailure("Could not read request body", safeErrorCode(error));
+    sendJson(res, 400, { error: VALIDATION_ERROR });
+    return;
+  }
+
+  if (!body.ok) {
+    sendJson(res, 400, { error: VALIDATION_ERROR });
+    return;
+  }
+
+  const validated = validateDepositForm(body.value);
+  if (!validated.ok) {
+    sendJson(res, 400, { error: VALIDATION_ERROR });
+    return;
+  }
+
+  const customer = validated.value;
+  const language = normalizeLanguage(customer.language, readLanguage(req));
   const reference = `mahva-deposit-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
-  const sessionPayload = buildSessionPayload(config, reference, readLanguage(req));
+  const booking = createPendingBooking(reference, customer, language);
+
+  try {
+    await saveBooking(redis, booking);
+  } catch (error) {
+    logFailure("Could not persist pending booking", safeErrorCode(error));
+    sendJson(res, 503, { error: STORAGE_ERROR });
+    return;
+  }
+
+  const sessionPayload = buildSessionPayload(config, reference, customer, language);
 
   let upstream;
   try {
@@ -131,6 +222,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     const name = error && error.name ? error.name : "Error";
     logFailure("Thawani request failed", name);
+    await discardPendingBooking(redis, reference);
     sendJson(res, 502, { error: GENERIC_ERROR });
     return;
   }
@@ -138,8 +230,9 @@ module.exports = async function handler(req, res) {
   let payload = null;
   try {
     payload = await upstream.json();
-  } catch (error) {
+  } catch {
     logFailure("Thawani response was not JSON", `status=${upstream.status}`);
+    await discardPendingBooking(redis, reference);
     sendJson(res, 502, { error: GENERIC_ERROR });
     return;
   }
@@ -153,13 +246,35 @@ module.exports = async function handler(req, res) {
     !sessionId.trim()
   ) {
     logFailure("Thawani rejected the session", `status=${upstream.status}`);
+    await discardPendingBooking(redis, reference);
+    sendJson(res, 502, { error: GENERIC_ERROR });
+    return;
+  }
+
+  const cleanSessionId = sessionId.trim();
+  booking.sessionId = cleanSessionId;
+  booking.updatedAt = new Date().toISOString();
+
+  try {
+    await saveBooking(redis, booking);
+    await linkSession(redis, cleanSessionId, reference);
+  } catch (error) {
+    logFailure("Could not link Thawani session to booking", safeErrorCode(error));
+    await discardPendingBooking(redis, reference);
     sendJson(res, 502, { error: GENERIC_ERROR });
     return;
   }
 
   const checkoutUrl =
-    `${config.checkoutBase}/pay/${encodeURIComponent(sessionId.trim())}` +
+    `${config.checkoutBase}/pay/${encodeURIComponent(cleanSessionId)}` +
     `?key=${encodeURIComponent(config.publicKey)}`;
 
   sendJson(res, 200, { checkoutUrl, reference });
+};
+
+module.exports._private = {
+  GENERIC_ERROR,
+  STORAGE_ERROR,
+  VALIDATION_ERROR,
+  buildSessionPayload,
 };

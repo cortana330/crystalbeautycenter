@@ -7,7 +7,7 @@ import {
   TEST_PUBLIC,
   TEST_SECRET,
   startAppServer,
-  startMockThawani,
+  startDepositServices,
   withEnv,
 } from "./helpers.mjs";
 
@@ -23,22 +23,19 @@ try {
 const GENERIC_ERROR = "We couldn't start the payment right now. Please try again.";
 
 test(
-  "deposit page: fallback notices, pay flow, error handling and responsive layout",
+  "deposit page: form validation, pay flow, error handling and responsive layout",
   { skip: chromium ? false : "Playwright is not installed" },
   async () => {
-    const mock = await startMockThawani();
+    const services = await startDepositServices();
+    const mock = services.thawani;
     const app = await startAppServer();
     let browser = null;
 
     try {
       await withEnv(
-        {
-          THAWANI_SECRET_KEY: TEST_SECRET,
-          THAWANI_PUBLIC_KEY: TEST_PUBLIC,
-          THAWANI_API_BASE: mock.url,
+        services.env({
           THAWANI_CHECKOUT_BASE: `${mock.url}/checkout`,
-          SITE_URL: undefined,
-        },
+        }),
         async () => {
           browser = await chromium.launch({
             headless: true,
@@ -89,7 +86,14 @@ test(
             await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
           };
 
-          /* 1. Initial desktop page: content, no inputs, no session on load. */
+          const fillForm = async () => {
+            await page.fill("#deposit-name", "Aisha Al Balushi");
+            await page.fill("#deposit-phone", "7150 0881");
+            await page.fill("#deposit-email", "aisha@example.com");
+            await page.check("#deposit-consent");
+          };
+
+          /* 1. Initial desktop page: content, booking form, no session on load. */
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
           assert.equal(await page.title(), "Advance Booking Deposit | Crystal Beauty Center");
           assert.equal(
@@ -100,17 +104,37 @@ test(
             (await page.locator("[data-deposit-pay]").textContent()).trim(),
             "Pay OMR 10 Deposit"
           );
-          assert.equal(await page.locator("input, select, textarea, form").count(), 0);
+          assert.equal(await page.locator("form").count(), 1);
+          assert.equal(await page.locator("select, textarea").count(), 0);
+          assert.deepEqual(
+            await page.locator("form input").evaluateAll((nodes) => nodes.map((node) => node.name).sort()),
+            ["consent", "email", "fullName", "phone"]
+          );
+          for (const selector of [
+            'input[name="fullName"]',
+            'input[name="phone"]',
+            'input[name="email"]',
+            'input[name="consent"]',
+          ]) {
+            assert.equal(await page.locator(selector).count(), 1, selector);
+            assert.ok(await page.locator(selector).isVisible(), selector);
+          }
+          assert.equal(await page.locator('input[name="branch"], input[name="service"], input[name="date"], input[name="time"], input[name="price"], input[name="amount"], input[type="hidden"]').count(), 0);
 
           const bodyText = await page.locator("body").textContent();
           for (const expected of [
             "For Mahva's clients",
             "Required deposit",
             "OMR 10",
+            "Full name",
+            "WhatsApp phone",
+            "Email",
+            "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
             "Pay OMR 10 Deposit",
-            "Send your payment receipt to Crystal Beauty Center on WhatsApp",
-            "Crystal Beauty Center verifies the payment and confirms your appointment",
-            "confirmed only after Crystal Beauty Center verifies the payment",
+            "After the payment is verified",
+            "Receiving the deposit does not confirm your appointment",
+            "confirmed separately after verifying the payment",
+            "Message on WhatsApp",
           ]) {
             assert.ok(bodyText.includes(expected), `page should mention: ${expected}`);
           }
@@ -119,6 +143,7 @@ test(
             "Your branch, service, date and time are arranged directly with Mahva on WhatsApp.",
             "Mahva verifies the payment",
             "Send your payment receipt to Mahva on WhatsApp",
+            "Send receipt on WhatsApp",
           ]) {
             assert.ok(!bodyText.includes(removed), `page must not mention: ${removed}`);
           }
@@ -132,7 +157,7 @@ test(
           }
           assert.match((await whatsapp.first().textContent()).trim(), /\+968 7150 0881/);
           const whatsappCta = page.locator(".deposit-whatsapp-cta");
-          assert.equal((await whatsappCta.textContent()).trim(), "Send receipt on WhatsApp");
+          assert.equal((await whatsappCta.textContent()).trim(), "Message on WhatsApp");
           assert.equal(await whatsappCta.getAttribute("href"), "https://wa.me/96871500881");
           assert.ok(await whatsappCta.isVisible());
           assert.equal(
@@ -159,8 +184,8 @@ test(
           await page.goto(`${app.url}/deposit?payment=success`, { waitUntil: "load" });
           await notice.waitFor({ state: "visible" });
           const successText = (await notice.textContent()).trim();
-          assert.match(successText, /send your receipt to Crystal Beauty Center on WhatsApp/i);
-          assert.match(successText, /confirmed only after Crystal Beauty Center verifies the payment/i);
+          assert.match(successText, /payment and booking updates/i);
+          assert.match(successText, /Receiving the deposit does not confirm an appointment/i);
           assert.ok(
             !/successful|payment (?:was |has been )?(?:received|confirmed|verified)/i.test(successText),
             `success return notice must not claim payment is verified: ${successText}`
@@ -176,7 +201,7 @@ test(
           await page.waitForTimeout(150);
           assert.equal(mock.requests.length, 0, "cancelled return URL must not create a session");
 
-          /* 3. Mobile layout at 390px. */
+          /* 3. Mobile layout at 390px and 320px. */
           await page.setViewportSize({ width: 390, height: 844 });
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
           await assertNoHorizontalOverflow("390px deposit");
@@ -205,16 +230,27 @@ test(
             "WhatsApp CTA should stay inside the 320px viewport"
           );
 
-          /* 4. Explicit click creates one session, shows loading state, then redirects. */
+          /* 4. Accessible validation blocks empty submissions. */
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
+          await clickPay();
+          const status = page.locator("[data-deposit-status]");
+          await status.waitFor({ state: "visible" });
+          assert.equal((await status.textContent()).trim(), "Please review the highlighted fields below.");
+          assert.equal(await page.locator("#deposit-name").getAttribute("aria-invalid"), "true");
+          assert.equal(await page.locator("#deposit-name").evaluate((node) => node === document.activeElement), true);
+          assert.equal((await page.locator("#deposit-name-error").textContent()).trim(), "Please enter your full name.");
+          assert.equal((await page.locator("#deposit-consent-error").textContent()).trim(), "Please agree to receive payment and booking updates via WhatsApp and email.");
+          await page.waitForTimeout(100);
+          assert.equal(mock.requests.length, 0, "invalid form must not create a session");
+
+          /* 5. Valid submission creates one session, shows loading state, then redirects. */
           mock.setResponder(async () => ({
             delayMs: 500,
             status: 200,
             body: { success: true, code: 2004, data: { session_id: "sess_browser_123" } },
           }));
-          await page.setViewportSize({ width: 1440, height: 900 });
-          await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
-          assert.equal(mock.requests.length, 0);
-
+          await fillForm();
           await clickPay();
           await page.waitForFunction(() => {
             const button = document.querySelector("[data-deposit-pay]");
@@ -247,24 +283,30 @@ test(
           assert.match(upstream.body.client_reference_id, /^mahva-deposit-/);
           assert.equal(upstream.body.success_url, "https://crystalbeautycenter.com/deposit?payment=success");
           assert.equal(upstream.body.cancel_url, "https://crystalbeautycenter.com/deposit?payment=cancelled");
+          assert.equal(upstream.body.metadata.customer_name, "Aisha Al Balushi");
+          assert.equal(upstream.body.metadata.customer_phone, "+96871500881");
+          assert.equal(upstream.body.metadata.customer_email, "aisha@example.com");
+          assert.equal(upstream.body.metadata.language, "en");
+          assert.equal(upstream.body.metadata.consent, "true");
           assert.deepEqual(mock.checkoutRequests.map((request) => request.url), [
             "/checkout/pay/sess_browser_123?key=pk_test_public",
           ]);
 
-          /* 5. Upstream failure: visible generic error, button recovers, no navigation. */
+          /* 6. Upstream failure: visible generic error, button recovers, no navigation. */
           mock.reset();
           mock.setResponder(async () => ({
             status: 500,
             body: { success: false, code: 5000, description: "upstream private detail" },
           }));
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
+          await fillForm();
           expectingUpstreamFailure = true;
           await clickPay();
-          const status = page.locator("[data-deposit-status]");
-          await status.waitFor({ state: "visible" });
+          const errorStatus = page.locator("[data-deposit-status]");
+          await errorStatus.waitFor({ state: "visible" });
           await page.waitForTimeout(100);
           expectingUpstreamFailure = false;
-          assert.equal((await status.textContent()).trim(), GENERIC_ERROR);
+          assert.equal((await errorStatus.textContent()).trim(), GENERIC_ERROR);
           assert.equal(await page.locator("[data-deposit-pay]").isDisabled(), false);
           assert.equal(
             (await page.locator("[data-deposit-pay]").textContent()).trim(),
@@ -279,7 +321,7 @@ test(
           assert.ok(!errorPageContent.includes("upstream private detail"));
           assert.equal(mock.checkoutRequests.length, 0, "failed creation must not redirect");
 
-          /* 6. Existing public homepage is unchanged: loads cleanly, no /deposit links. */
+          /* 7. Existing public homepage is unchanged: loads cleanly, no /deposit links. */
           await page.goto(`${app.url}/`, { waitUntil: "load" });
           assert.equal(
             await page.title(),
@@ -300,7 +342,7 @@ test(
     } finally {
       if (browser) await browser.close();
       await app.close();
-      await mock.close();
+      await services.close();
     }
   }
 );

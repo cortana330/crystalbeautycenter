@@ -505,6 +505,24 @@ html[dir="rtl"] .deposit-whatsapp-card__text {
   line-height: 1.9;
 }
 
+html[dir="rtl"] .deposit-field label {
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .deposit-field__hint,
+html[dir="rtl"] .deposit-field__error {
+  font-size: 0.86rem;
+  line-height: 1.75;
+}
+
+html[dir="rtl"] .deposit-consent label {
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
 /* Responsive RTL resets */
 @media (max-width: 1000px) {
   html[dir="rtl"] .ritual-copy {

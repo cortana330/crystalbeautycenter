@@ -41,33 +41,62 @@
       <section class="deposit-card" aria-labelledby="deposit-title">
         <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>لعميلات ماهفا</p>
         <h1 id="deposit-title">مقدّم <em>الحجز</em></h1>
-        <p class="deposit-lede">احجزي موعدك مع ماهفا في كريستال بيوتي سنتر.</p>
+        <p class="deposit-lede">احجزي موعدك مع ماهفا في كريستال بيوتي سنتر. أدخلي بياناتك ثم ادفعي المبلغ الثابت البالغ 10 ر.ع. عبر ثواني باي.</p>
 
         <div class="deposit-amount">
           <div class="deposit-amount__copy">
             <span class="deposit-amount__label">المبلغ المطلوب دفعه مقدماً</span>
+            <span class="deposit-amount__note">مبلغ ثابت · دفع آمن عبر ثواني باي</span>
           </div>
           <span class="deposit-amount__value">10 ر.ع.</span>
         </div>
 
         <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
 
-        <button class="btn btn--navy btn--large deposit-pay" type="button" data-deposit-pay>ادفع مبلغ 10 ر.ع. مقدماً</button>
-        <p class="deposit-status" data-deposit-status role="status" aria-live="polite" hidden></p>
+        <form class="deposit-form" data-deposit-form novalidate>
+          <div class="deposit-field">
+            <label for="deposit-name">الاسم الكامل</label>
+            <input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">
+            <p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden></p>
+          </div>
+
+          <div class="deposit-field">
+            <label for="deposit-phone">رقم الواتساب</label>
+            <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="7150 0881 أو +968 7150 0881" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
+            <p class="deposit-field__hint" id="deposit-phone-hint">رقم عماني محلي (مثل 7150 0881) أو رقم دولي مع رمز الدولة.</p>
+            <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
+          </div>
+
+          <div class="deposit-field">
+            <label for="deposit-email">البريد الإلكتروني</label>
+            <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
+            <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
+          </div>
+
+          <div class="deposit-consent">
+            <input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">
+            <label for="deposit-consent">أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني.</label>
+          </div>
+          <p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden></p>
+
+          <p class="deposit-status" data-deposit-status role="status" aria-live="polite" hidden></p>
+
+          <button class="btn btn--navy btn--large deposit-pay" type="submit" data-deposit-pay>ادفع مبلغ 10 ر.ع. مقدماً</button>
+        </form>
 
         <ol class="deposit-steps">
-          <li>ادفع مبلغ 10 ر.ع. مقدماً بأمان عبر ثواني باي.</li>
-          <li>أرسلي إيصال الدفع إلى كريستال بيوتي سنتر عبر واتساب: <a class="deposit-whatsapp" href="https://wa.me/96871500881" target="_blank" rel="noopener"><span dir="ltr">+968 7150 0881</span></a>.</li>
-          <li>تتحقق كريستال بيوتي سنتر من الدفع وتؤكّد موعدك.</li>
+          <li>أدخلي اسمك الكامل ورقم واتساب وبريدك الإلكتروني وموافقتك، ثم ادفعي العربون الثابت البالغ 10 ر.ع. بأمان عبر ثواني باي.</li>
+          <li>بعد التحقق من الدفع، ترسل كريستال بيوتي سنتر تحديثات الدفع والحجز إلى رقم واتساب وبريدك الإلكتروني.</li>
+          <li>استلام العربون لا يؤكد موعدك. ستتواصل معك كريستال بيوتي سنتر لتأكيد الموعد النهائي؛ ويمكنك أيضاً مراسلة كريستال بيوتي سنتر عبر واتساب: <a class="deposit-whatsapp" href="https://wa.me/96871500881" target="_blank" rel="noopener"><span dir="ltr">+968 7150 0881</span></a>.</li>
         </ol>
 
         <div class="deposit-whatsapp-card">
-          <p class="deposit-whatsapp-card__title">هل أكملتِ الدفع؟</p>
-          <p class="deposit-whatsapp-card__text">أرسلي إيصال الدفع إلى كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك.</p>
-          <a class="btn btn--navy deposit-whatsapp-cta" href="https://wa.me/96871500881" target="_blank" rel="noopener">أرسلي الإيصال عبر واتساب</a>
+          <p class="deposit-whatsapp-card__title">هل تحتاجين مساعدة أو تأكيد الموعد؟</p>
+          <p class="deposit-whatsapp-card__text">لا يزال الموعد النهائي يتطلب تأكيداً من كريستال بيوتي سنتر. راسلي كريستال بيوتي سنتر عبر واتساب للمساعدة أو لتأكيد موعدك.</p>
+          <a class="btn btn--navy deposit-whatsapp-cta" href="https://wa.me/96871500881" target="_blank" rel="noopener">راسلينا عبر واتساب</a>
         </div>
 
-        <p class="deposit-fineprint">لا يتم تأكيد موعدك إلا بعد أن تتحقق كريستال بيوتي سنتر من الدفع. الدفع هنا لا يحجز لكِ وقتاً من تلقاء نفسه. لا تطّلع كريستال بيوتي سنتر على بيانات بطاقتك ولا تحفظها.</p>
+        <p class="deposit-fineprint">دفع العربون البالغ 10 ر.ع. لا يؤكد الموعد ولا يحجزه. تؤكد كريستال بيوتي سنتر موعدك النهائي بشكل منفصل بعد التحقق من الدفع. تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني فقط بعد التحقق من الدفع. لا تطّلع كريستال بيوتي سنتر على بيانات بطاقتك ولا تحفظها.</p>
       </section>
     </div>
   </main>

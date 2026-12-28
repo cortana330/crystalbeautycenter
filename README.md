@@ -27,8 +27,86 @@ Open `http://127.0.0.1:4173/`.
   ```
 
 - Before pushing, check the page at 1440, 768, 390 and 320 px wide: keyboard tab order, the mobile menu (Tab containment, Escape, focus return), deep links such as `/#facials`, and a clean browser console.
-- The `/deposit` page creates a Thawani Pay checkout session through `api/create-deposit.js`. It requires `THAWANI_SECRET_KEY` and `THAWANI_PUBLIC_KEY` in the Vercel project (Production). Optional overrides `THAWANI_API_BASE`, `THAWANI_CHECKOUT_BASE` and `SITE_URL` default to the production Thawani and site URLs and are intended for local tests only. Never commit real keys.
-- Run the local checks with `node --test "tests/*.test.mjs"`: the API tests use a local mock Thawani server; the browser tests are skipped when Playwright is not installed and never call the real Thawani API. Set `PLAYWRIGHT_PATH` (and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if needed) to point at a local Playwright install.
+- The `/deposit` page creates a Thawani Pay checkout session through `api/create-deposit.js` and stores a pending booking in Upstash Redis before payment. It requires `THAWANI_SECRET_KEY`, `THAWANI_PUBLIC_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in the Vercel project (Production); without Redis, the API returns `503` before creating a payment session. The automatic notifications also require `THAWANI_WEBHOOK_SECRET`, `RESEND_API_KEY`, `BOOKING_FROM_EMAIL`, `BOOKING_NOTIFY_EMAIL`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` and (typically) `WHATSAPP_SALON_NUMBER`. Optional overrides `THAWANI_API_BASE`, `THAWANI_CHECKOUT_BASE`, `SITE_URL`, `RESEND_API_BASE` and `WHATSAPP_API_BASE` default to production URLs and are intended for local tests only. Never commit real keys. See **Deposit notifications and payments** below.
+- Run the local checks with `node --test "tests/*.test.mjs"`: the API, webhook and notification tests use local mock Thawani, Upstash REST, Resend and WhatsApp Cloud API servers, so they never call live payments, email or WhatsApp. The browser tests are skipped when Playwright is not installed. Set `PLAYWRIGHT_PATH` (and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if needed) to point at a local Playwright install.
+
+## Deposit notifications and payments
+
+### Flow
+
+1. `/deposit` (`deposit.html`) and `/ar/deposit` (`ar/deposit.html`) collect the customer's full name, WhatsApp phone, email and explicit consent to receive payment and booking updates via WhatsApp and email. There are no branch, service, date, time or price inputs. The copy states clearly that receiving the OMR 10 deposit does not confirm an appointment, that the final appointment still requires Crystal Beauty Center confirmation, and that WhatsApp and email updates are sent only after verified payment. Both pages stay `noindex` and unlinked.
+2. `api/create-deposit.js` accepts validated JSON (`fullName`, `phone`, `email`, `consent`, optional `language` `en`/`ar`), normalises Omani local and international phone numbers to E.164, creates a unique `mahva-deposit-*` booking reference, persists a pending booking record in Upstash Redis, passes customer name/phone/email/reference/language/consent in Thawani `metadata`, and creates a Thawani session with the fixed server-side amount of 10000 baisa (OMR 10). Client-supplied prices, products, branches, services, dates or times are ignored. Missing Redis configuration returns `503` before payment; invalid input returns `400`; Thawani failures return the existing generic `502`.
+3. Thawani calls `POST https://crystalbeautycenter.com/api/thawani/webhook` (set this URL in the Thawani merchant portal and use the same secret in `THAWANI_WEBHOOK_SECRET`). Subscribed paid events include `checkout.completed`.
+4. `api/thawani/webhook.js` verifies the official Thawani signature on the exact raw request bytes before parsing JSON: `thawani-signature` is the hex HMAC-SHA256 of `<raw body>-<thawani-timestamp>` keyed with the webhook secret, compared timing-safely. It never trusts the redirect query or webhook payload as payment proof: it re-fetches `GET /checkout/session/{session_id}` with `THAWANI_SECRET_KEY` and requires `payment_status === "paid"`, `currency === "OMR"`, `total_amount === 10000`, `client_reference_id` matching the stored booking reference, and matching session IDs. Only then does it mark the booking paid and send notifications. It returns 2xx only after processing; invalid signatures are rejected with no side effects.
+5. Notifications are sent once per channel. Each booking record stores per-channel flags (`emailSalon`, `emailCustomer`, `whatsappSalon`, `whatsappCustomer`) as `pending`, `sent` or `failed`. A Thawani retry skips channels already marked `sent` and retries failed channels; if any channel fails, the webhook returns a non-2xx so Thawani can retry. A short Redis lock avoids concurrent duplicate processing. Missing notification configuration marks those channels failed without claiming success.
+6. Emails (Resend) send one English operational notification to the salon (`BOOKING_NOTIFY_EMAIL`) and one payment/booking update to the customer in English or Arabic based on `language`. Each uses `Idempotency-Key` `deposit-email-salon/<reference>` or `deposit-email-customer/<reference>`. Emails state OMR 10 deposit received, appointment NOT confirmed until Crystal Beauty Center confirms it, and that the message is not a receipt. WhatsApp failures never stop email delivery, and email failures never stop WhatsApp delivery; every channel is attempted in order, with results persisted after each attempt. Logs contain only safe error codes/statuses, never secrets or message bodies.
+
+### Required environment variables
+
+Set these in Vercel Production (never commit real values or `.env` files):
+
+| Variable | Purpose |
+| --- | --- |
+| `THAWANI_SECRET_KEY` | Thawani API secret key (session create + session re-fetch) |
+| `THAWANI_PUBLIC_KEY` | Thawani publishable key for checkout URL |
+| `THAWANI_WEBHOOK_SECRET` | Webhook secret from the Thawani merchant portal |
+| `UPSTASH_REDIS_REST_URL` | Upstash Redis REST endpoint (HTTPS) |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis REST token |
+| `RESEND_API_KEY` | Resend email API key |
+| `BOOKING_FROM_EMAIL` | Verified Resend sender, e.g. `Bookings <bookings@crystalbeautycenter.com>` |
+| `BOOKING_NOTIFY_EMAIL` | Salon inbox receiving operational booking notifications |
+| `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API sender phone number ID |
+| `WHATSAPP_ACCESS_TOKEN` | Meta WhatsApp Cloud API access token |
+| `WHATSAPP_API_VERSION` | Optional; defaults to currently valid `v27.0` |
+| `WHATSAPP_SALON_NUMBER` | Optional; defaults to `96871500881` (E.164 without `+`; leading `+`/spaces accepted and normalised) |
+
+Optional test-only base overrides: `THAWANI_API_BASE`, `THAWANI_CHECKOUT_BASE`, `SITE_URL`, `RESEND_API_BASE`, `WHATSAPP_API_BASE`.
+
+### Upstash Redis setup
+
+1. Create a Redis database in Upstash (REST API enabled, TLS on). A dedicated database for bookings is recommended.
+2. Copy the REST URL and REST token into `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+3. Keys written by the helper are `deposit:booking:<reference>` (JSON, 30-day TTL), `deposit:session:<session_id>` (reference, 30-day TTL) and `deposit:lock:<reference>` (120-second processing lock). Values are JSON; no card data is stored.
+4. If Redis is not configured, `create-deposit` returns a clean `503` before creating a Thawani session and the webhook returns `503`.
+
+### Resend email setup
+
+1. Create a Resend API key and store it in `RESEND_API_KEY`.
+2. Verify the sending domain in Resend DNS (SPF and DKIM records, plus DMARC as recommended by Resend) in Cloudflare before sending. `BOOKING_FROM_EMAIL` must use a verified domain; mail will be rejected or spam-filtered until domain verification shows verified in Resend.
+3. Set `BOOKING_NOTIFY_EMAIL` to the salon inbox that should receive operational deposit notifications.
+4. Resend's `Idempotency-Key` header is sent per booking/channel (`deposit-email-salon/<reference>`, `deposit-email-customer/<reference>`). Keys help deduplicate retries; keys are kept for 24 hours.
+
+### WhatsApp Cloud API setup and templates
+
+1. Create/configure a Meta app with WhatsApp Business Cloud API, register a sender phone number, and set `WHATSAPP_PHONE_NUMBER_ID` and a long-lived `WHATSAPP_ACCESS_TOKEN`. `WHATSAPP_API_VERSION` defaults to `v27.0`; override it when Meta changes versions and the old version is retired.
+2. Create and get these message templates approved before enabling production traffic (Utility category recommended because they are operational booking updates):
+
+   - **`deposit_customer`** — languages `en_US` and `ar`:
+     - `{{1}}`: customer full name
+     - `{{2}}`: booking reference (`mahva-deposit-…`)
+     - Sample `en_US` body: `Hello {{1}}, we received your OMR 10 booking deposit (reference {{2}}). Your appointment is NOT confirmed yet. Crystal Beauty Center will contact you to confirm your final appointment. Payment and booking updates are sent via WhatsApp and email.`
+     - Sample `ar` body: `مرحباً {{1}}، استلمنا عربون الحجز البالغ 10 ر.ع. (المرجع {{2}}). موعدك غير مؤكد بعد. ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي. تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.`
+   - **`deposit_salon`** — language `en_US`:
+     - `{{1}}`: customer full name
+     - `{{2}}`: customer WhatsApp phone in E.164 (e.g. `+96871500881`)
+     - `{{3}}`: customer email
+     - `{{4}}`: booking reference
+     - `{{5}}`: customer language code (`en` or `ar`)
+     - Sample body: `New OMR 10 booking deposit received. Customer: {{1}}, WhatsApp: {{2}}, Email: {{3}}, Reference: {{4}}, Language: {{5}}. Appointment NOT confirmed until Crystal Beauty Center confirms it. This is not a receipt.`
+
+3. **Sender and salon number must differ.** WhatsApp Cloud API cannot send a message from a number to itself. The existing `+968 7150 0881` (`96871500881`) runs on the WhatsApp Business app; using that number as a Cloud API sender requires Meta's partner Coexistence onboarding, or (recommended) register a separate dedicated Cloud API sender number as `WHATSAPP_PHONE_NUMBER_ID` and keep `WHATSAPP_SALON_NUMBER` as `96871500881` for salon notifications. `WHATSAPP_SALON_NUMBER` defaults to `96871500881` and accepts E.164 with or without `+`.
+4. Customers must opt in to receive WhatsApp messages; the deposit form collects explicit consent (stored on the booking record). Keep evidence of opt-in and only message customers who consented. WhatsApp messaging limits, template approval and 24-hour session rules apply.
+5. `+968 7150 0881` (`https://wa.me/96871500881`) remains in the app on both deposit pages for manual help and appointment confirmation.
+
+### Production rollout steps
+
+1. Merge/deploy the site to Vercel Production through the existing GitHub → Vercel flow (do not deploy or alter DNS from a local feature branch).
+2. Create the Upstash Redis database and add `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` to Vercel Production.
+3. Add/verify the Resend sending domain DNS records in Cloudflare, then set `RESEND_API_KEY`, `BOOKING_FROM_EMAIL` and `BOOKING_NOTIFY_EMAIL`.
+4. Create and get approval for `deposit_customer` (`en_US`, `ar`) and `deposit_salon` (`en_US`); set `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_SALON_NUMBER` (or leave the default), confirming the sender and salon numbers differ.
+5. In the Thawani merchant portal set the webhook URL to `https://crystalbeautycenter.com/api/thawani/webhook`, generate/enter the webhook secret, set `THAWANI_WEBHOOK_SECRET` in Vercel Production, and subscribe to `checkout.completed` (paid) events.
+6. Deploy the updated Production environment, then run an end-to-end smoke test with Thawani UAT or a small live deposit: verify Redis contains `deposit:booking:<reference>`, the webhook verifies the session and marks it paid, both emails and both WhatsApp templates arrive, duplicate webhook deliveries do not resend sent notifications, and a failed channel retries without resending successful ones. Check Function logs for safe status codes only, never secrets.
+7. Never commit `.env*` or real keys. Rotate any key that was exposed. No new npm dependencies are used; the functions rely on Node built-ins and `fetch`.
 
  ## Maintenance notes
 
@@ -43,7 +121,7 @@ Open `http://127.0.0.1:4173/`.
 - Service names come from the supplied `Crystal price list.pdf`. The menu lists service names and category headings only: PDF variant/duration qualifiers (lengths, hands/feet, timings) and the pigmentation touch-up note are deliberately omitted. No prices appear anywhere.
 - Branch details were integrated from verified research: Al Khuwair, Building 317, Al Maha Street, Al Khuwair 33 (`+968 2448 3637`) and Al Mouj, The Walk, 1st floor (`+968 2454 3343`). Both branches show daily 09:00–21:00 hours, in the cards and in the JSON-LD `openingHoursSpecification`.
 - Bookings route to Instagram and the two verified branch phone numbers.
-- `deposit.html` (`/deposit`) and `ar/deposit.html` (`/ar/deposit`) are separate, `noindex` pages for Mahva's clients only. They are not linked from the public homepage or sitemap and take no amount, branch, service, date or time input: the deposit is fixed at OMR 10 and each click creates a fresh Thawani session. Crystal Beauty Center verifies the payment — not Mahva. Clients send their receipt to Crystal Beauty Center on WhatsApp at `+968 7150 0881` (`https://wa.me/96871500881`), linked in the steps and in a prominent button on both pages, and the appointment is confirmed only after Crystal Beauty Center verifies the payment. The return URL query only controls a neutral notice and is never treated as payment proof. The Arabic page calls `/api/create-deposit?lang=ar`; the server accepts only `lang=ar` or `lang=en` (default `en`) and maps it to the fixed local return paths `/ar/deposit?payment=success|cancelled` or `/deposit?payment=success|cancelled`, with no client-supplied redirect target.
+- `deposit.html` (`/deposit`) and `ar/deposit.html` (`/ar/deposit`) are separate, `noindex` pages for Mahva's clients only. They are not linked from the public homepage or sitemap and collect only full name, WhatsApp phone, email and explicit consent for payment/booking updates via WhatsApp and email — no amount, branch, service, date or time input. The deposit is fixed at OMR 10 (10000 baisa) on the server and each submission creates a fresh Thawani session plus a pending Redis booking. Crystal Beauty Center verifies the payment — not Mahva. After verified payment, WhatsApp and email updates are sent automatically with clear copy that receiving the deposit does not confirm an appointment until Crystal Beauty Center confirms it. `+968 7150 0881` (`https://wa.me/96871500881`) remains linked in the steps and CTA card for manual help/confirmation. The return URL query only controls a neutral notice and is never treated as payment proof. The Arabic page calls `/api/create-deposit?lang=ar`; the server accepts only `lang=ar` or `lang=en` (default `en`) and maps it to the fixed local return paths `/ar/deposit?payment=success|cancelled` or `/deposit?payment=success|cancelled`, with no client-supplied redirect target.
 - Photos and logo are copied and optimised from the supplied `CRYSTAL-WEBSITE` folder. The source folder is untouched.
 
 ## Structure
@@ -52,6 +130,9 @@ Open `http://127.0.0.1:4173/`.
 index.html            ar.html
 deposit.html          ar/deposit.html
 404.html              api/create-deposit.js
+api/thawani/webhook.js
+api/_lib/http.js      api/_lib/redis.js
+api/_lib/validation.js api/_lib/notifications.js
 assets/css/styles.css
 assets/css/rtl.css
 assets/css/deposit.css
