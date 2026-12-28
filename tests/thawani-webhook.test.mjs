@@ -219,15 +219,37 @@ test("webhook returns 503 when Upstash Redis is not configured", async () => {
   }
 });
 
-test("webhook returns 404 for an unknown session without calling Thawani or sending notifications", async () => {
+test("webhook ignores unknown sessions with 200 without calling Thawani or sending notifications", async () => {
   const services = await startServices();
   try {
     const raw = eventBody("sess_does_not_exist");
     const result = await sendWebhook(services, raw);
-    assert.equal(result.status, 404);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.json, { received: true, ignored: true });
+    assert.ok(!result.text.includes(TEST_SECRET));
+    assert.ok(!result.text.includes(TEST_UPSTASH_TOKEN));
     assert.equal(services.thawani.sessionRequests.length, 0);
     assert.equal(services.resend.requests.length, 0);
     assert.equal(services.whatsapp.requests.length, 0);
+  } finally {
+    await services.close();
+  }
+});
+
+test("webhook still rejects malformed events before ignoring unknown sessions", async () => {
+  const services = await startServices();
+  try {
+    const missingSession = await sendWebhook(
+      services,
+      JSON.stringify({ event_type: "checkout.completed", data: { payment_status: "paid" } })
+    );
+    assert.equal(missingSession.status, 400);
+
+    const invalidSignature = await sendWebhook(services, eventBody("sess_does_not_exist"), {
+      signature: "0".repeat(64),
+    });
+    assert.equal(invalidSignature.status, 401);
+    assert.equal(services.thawani.sessionRequests.length, 0);
   } finally {
     await services.close();
   }

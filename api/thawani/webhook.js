@@ -259,8 +259,10 @@ export default {
     try {
       reference = await getBookingReferenceBySession(redis, sessionId);
       if (!reference) {
-        logFailure("No booking linked to Thawani session");
-        return jsonResponse({ error: VERIFICATION_ERROR }, 404);
+        // A shared Thawani merchant webhook can also deliver valid signed events
+        // for other sites. Ignore unknown sessions with 2xx so Thawani stops retrying.
+        console.info("[thawani-webhook] Ignored event for unknown session");
+        return jsonResponse({ received: true, ignored: true }, 200);
       }
       booking = await getBooking(redis, reference);
     } catch (error) {
