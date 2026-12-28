@@ -455,7 +455,7 @@ html[dir="rtl"] .deposit-amount__note {
 }
 
 html[dir="rtl"] .deposit-amount__value {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: clamp(2rem, 4.6vw, 2.8rem);
   letter-spacing: 0;
 }

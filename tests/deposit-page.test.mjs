@@ -123,17 +123,17 @@ test(
             assert.ok(!bodyText.includes(removed), `page must not mention: ${removed}`);
           }
 
-          const whatsapp = page.locator('a[href="https://wa.me/96871500881"]');
+          const whatsapp = page.locator('a[href="https://wa.me/96896678580"]');
           assert.equal(await whatsapp.count(), 2, "deposit page should have step and CTA WhatsApp links");
           for (let index = 0; index < 2; index += 1) {
             assert.ok(await whatsapp.nth(index).isVisible(), "WhatsApp link should be visible");
             assert.equal(await whatsapp.nth(index).getAttribute("target"), "_blank");
             assert.equal(await whatsapp.nth(index).getAttribute("rel"), "noopener");
           }
-          assert.match((await whatsapp.first().textContent()).trim(), /\+968 7150 0881/);
+          assert.match((await whatsapp.first().textContent()).trim(), /\+968 9667 8580/);
           const whatsappCta = page.locator(".deposit-whatsapp-cta");
           assert.equal((await whatsappCta.textContent()).trim(), "Send receipt on WhatsApp");
-          assert.equal(await whatsappCta.getAttribute("href"), "https://wa.me/96871500881");
+          assert.equal(await whatsappCta.getAttribute("href"), "https://wa.me/96896678580");
           assert.ok(await whatsappCta.isVisible());
           assert.equal(
             await page.locator('a[href^="/ar/deposit"]').getAttribute("href"),
