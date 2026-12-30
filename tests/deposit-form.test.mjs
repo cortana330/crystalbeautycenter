@@ -109,6 +109,8 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
 
 test("deposit client script: localized validation, consent and safe API payload", () => {
   const js = read("assets/js/deposit.js");
+  const ar = read("ar/deposit.html");
+  const en = read("deposit.html");
 
   for (const expected of [
     "Please enter your full name.",
@@ -119,13 +121,24 @@ test("deposit client script: localized validation, consent and safe API payload"
     "Please review the highlighted fields below.",
     "يرجى إدخال الاسم الكامل.",
     "يرجى إدخال رقم الواتساب.",
-    "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل 7150 0881 أو ‎+968 7150 0881).",
+    "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل {local} أو {intl}).",
     "يرجى إدخال بريد إلكتروني صحيح.",
     "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
     "يرجى مراجعة الحقول المحددة أدناه.",
   ]) {
     assert.ok(js.includes(expected), `deposit.js should include localized message: ${expected}`);
   }
+
+  // Phone examples are isolated as LTR runs so RTL bidi ordering cannot reverse digits or the plus sign.
+  assert.ok(en.includes('placeholder="7150 0881 or +968 7150 0881"'));
+  assert.ok(ar.includes('placeholder="7150 0881 / +968 7150 0881"'));
+  assert.ok(ar.includes('<bdi dir="ltr">8</bdi>'));
+  assert.ok(ar.includes('<bdi dir="ltr">7150 0881</bdi>'));
+  assert.ok(ar.includes('<bdi dir="ltr">+968 7150 0881</bdi>'));
+  assert.ok(!/[\u200e\u200f]/.test(ar), "Arabic deposit page must not rely on LRM/RLM direction marks");
+  assert.ok(!/[\u200e\u200f]/.test(js), "deposit.js must not rely on LRM/RLM direction marks");
+  const css = read("assets/css/deposit.css");
+  assert.match(css, /\.deposit-field__hint bdi,[\s\S]*?unicode-bidi:\s*isolate;/);
 
   // Payload contains only validated form data; price is never client-supplied.
   const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);

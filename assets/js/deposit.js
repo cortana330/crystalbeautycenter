@@ -23,7 +23,7 @@
         nameRequired: "يرجى إدخال الاسم الكامل.",
         nameInvalid: "يجب أن يتكوّن الاسم الكامل من حرفين إلى 100 حرف.",
         phoneRequired: "يرجى إدخال رقم الواتساب.",
-        phoneInvalid: "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل 7150 0881 أو ‎+968 7150 0881).",
+        phoneInvalid: "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل {local} أو {intl}).",
         emailRequired: "يرجى إدخال البريد الإلكتروني.",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
         consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
@@ -49,6 +49,32 @@
         cancelledNotice:
           "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
       };
+
+  const PHONE_EXAMPLES = {
+    local: "7150 0881",
+    intl: "+968 7150 0881",
+  };
+
+  const buildMessage = (template) => {
+    if (!template.includes("{")) return template;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const match of template.matchAll(/\{(\w+)\}/g)) {
+      if (match.index > cursor) fragment.append(template.slice(cursor, match.index));
+      const value = PHONE_EXAMPLES[match[1]];
+      if (value === undefined) {
+        fragment.append(match[0]);
+      } else {
+        const bdi = document.createElement("bdi");
+        bdi.dir = "ltr";
+        bdi.textContent = value;
+        fragment.append(bdi);
+      }
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < template.length) fragment.append(template.slice(cursor));
+    return fragment;
+  };
 
   const defaultLabel = payButton.textContent.trim();
 
@@ -104,7 +130,12 @@
     const errorNode = form.querySelector(`[data-error-for="${name}"]`);
     if (errorNode) {
       errorNode.hidden = !message;
-      errorNode.textContent = message || "";
+      if (typeof message === "string") {
+        errorNode.textContent = message;
+      } else {
+        errorNode.replaceChildren();
+        if (message) errorNode.append(message);
+      }
     }
     if (input) {
       if (message) {
@@ -132,7 +163,7 @@
         const trimmed = String(value).trim();
         if (!trimmed) return { error: strings.phoneRequired };
         const normalized = normalizePhone(trimmed);
-        if (!normalized) return { error: strings.phoneInvalid };
+        if (!normalized) return { error: buildMessage(strings.phoneInvalid) };
         return { value: normalized };
       }
       case "email": {
