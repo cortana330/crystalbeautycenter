@@ -171,16 +171,19 @@ test("uses a fresh client reference for every submission", async () => {
   }
 });
 
-test("normalizes Omani and international phone numbers to E.164", () => {
+test("normalizes Omani local/+968/968/00968 numbers and rejects international or malformed numbers", () => {
   const valid = [
     ["71500881", "+96871500881"],
     ["7150 0881", "+96871500881"],
     ["+968 7150 0881", "+96871500881"],
+    ["+96871500881", "+96871500881"],
     ["00968 7150 0881", "+96871500881"],
+    ["00968-7150-0881", "+96871500881"],
     ["96871500881", "+96871500881"],
-    ["+44 7911 123456", "+447911123456"],
-    ["0044 7911 123456", "+447911123456"],
-    ["+971 50 123 4567", "+971501234567"],
+    ["968 7150 0881", "+96871500881"],
+    // Other valid 8-digit Omani local numbers (no project-specific mobile-only prefix rule).
+    ["24483637", "+96824483637"],
+    ["+968 2448 3637", "+96824483637"],
   ];
   for (const [input, expected] of valid) {
     assert.equal(normalizePhone(input), expected, input);
@@ -191,13 +194,28 @@ test("normalizes Omani and international phone numbers to E.164", () => {
     "   ",
     "12345",
     "071500881",
+    "07150088",
+    "7150088",
+    "715008811",
     "+968 7150 088",
     "+968 7150 08811",
+    "+968715008811",
+    "968 7150 088",
+    "00968 7150 088",
     "++96871500881",
     "abc71500881",
     "+0123456789",
     "+96871500881 ext 1",
     "71500881<script>",
+    // International numbers outside Oman are rejected.
+    "+971 50 123 4567",
+    "00971 50 123 4567",
+    "+971501234567",
+    "+1 415 555 2671",
+    "001 415 555 2671",
+    "+44 7911 123456",
+    "0044 7911 123456",
+    "+974 5555 1234",
   ];
   for (const input of invalid) {
     assert.equal(normalizePhone(input), null, input);
@@ -263,6 +281,11 @@ test("rejects invalid form data with 400 and never creates a payment session", a
     { name: "control char name", body: validBody({ fullName: "Aisha\nAl" }) },
     { name: "missing phone", body: validBody({ phone: undefined }) },
     { name: "bad phone", body: validBody({ phone: "12345" }) },
+    { name: "UAE phone +971", body: validBody({ phone: "+971 50 123 4567" }) },
+    { name: "UAE phone 00971", body: validBody({ phone: "00971 50 123 4567" }) },
+    { name: "US phone +1", body: validBody({ phone: "+1 415 555 2671" }) },
+    { name: "UK phone +44", body: validBody({ phone: "+44 7911 123456" }) },
+    { name: "Omani phone too short", body: validBody({ phone: "+968 7150 088" }) },
     { name: "bad email", body: validBody({ email: "not-an-email" }) },
     { name: "long email", body: validBody({ email: `${"a".repeat(250)}@example.com` }) },
     { name: "consent false", body: validBody({ consent: false }) },

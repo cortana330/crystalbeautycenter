@@ -14,9 +14,11 @@ function normalizeLanguage(value, fallback = "en") {
 }
 
 /**
- * Normalises Omani local numbers, Omani numbers with a country code, and
- * international numbers in E.164 form. Accepts common formatting characters
- * and the `00` international prefix. Returns null when the number is invalid.
+ * Normalises Omani WhatsApp numbers to E.164 (+968XXXXXXXX).
+ *
+ * Accepts local 8-digit numbers, +968XXXXXXXX, 968XXXXXXXX and
+ * 00968XXXXXXXX, with common formatting characters. International numbers
+ * outside Oman are rejected. Returns null when the number is invalid.
  */
 function normalizePhone(raw) {
   if (typeof raw !== "string") return null;
@@ -24,25 +26,19 @@ function normalizePhone(raw) {
   if (!trimmed || trimmed.length > PHONE_MAX_LENGTH) return null;
   if (!/^[+0-9()\-.\s]+$/.test(trimmed)) return null;
 
-  let compact = trimmed.replace(/[\s().\-]/g, "");
-  if (compact.startsWith("00")) {
-    compact = `+${compact.slice(2)}`;
-  } else if (!compact.startsWith("+")) {
-    if (/^\d{8}$/.test(compact) && compact[0] !== "0") {
-      compact = `+968${compact}`;
-    } else if (/^968\d{8}$/.test(compact)) {
-      compact = `+${compact}`;
-    } else {
-      return null;
-    }
+  const compact = trimmed.replace(/[\s().\-]/g, "");
+  let normalized = null;
+  if (/^\d{8}$/.test(compact) && compact[0] !== "0") {
+    normalized = `+968${compact}`;
+  } else if (compact.startsWith("+968")) {
+    normalized = compact;
+  } else if (compact.startsWith("00968")) {
+    normalized = `+${compact.slice(2)}`;
+  } else if (compact.startsWith("968")) {
+    normalized = `+${compact}`;
   }
 
-  if (!/^\+[1-9]\d{7,14}$/.test(compact)) return null;
-
-  // Omani numbers must have exactly 8 subscriber digits after +968.
-  if (compact.startsWith("+968") && compact.length !== 12) return null;
-
-  return compact;
+  return normalized && /^\+968\d{8}$/.test(normalized) ? normalized : null;
 }
 
 function normalizeName(raw) {

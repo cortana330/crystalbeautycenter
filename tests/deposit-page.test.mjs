@@ -127,7 +127,7 @@ test(
             "Required deposit",
             "OMR 10",
             "Full name",
-            "WhatsApp phone",
+            "Omani WhatsApp phone",
             "Email",
             "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
             "Pay OMR 10 Deposit",
@@ -243,6 +243,21 @@ test(
           assert.equal((await page.locator("#deposit-consent-error").textContent()).trim(), "Please agree to receive payment and booking updates via WhatsApp and email.");
           await page.waitForTimeout(100);
           assert.equal(mock.requests.length, 0, "invalid form must not create a session");
+
+          // International numbers are rejected client-side before any API request.
+          await page.fill("#deposit-name", "Aisha Al Balushi");
+          await page.fill("#deposit-phone", "+971 50 123 4567");
+          await page.fill("#deposit-email", "aisha@example.com");
+          await page.check("#deposit-consent");
+          await clickPay();
+          await page.locator("#deposit-phone-error").waitFor({ state: "visible" });
+          assert.equal(
+            (await page.locator("#deposit-phone-error").textContent()).trim(),
+            "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881)."
+          );
+          assert.equal(await page.locator("#deposit-phone").getAttribute("aria-invalid"), "true");
+          await page.waitForTimeout(100);
+          assert.equal(mock.requests.length, 0, "international phone must not create a session");
 
           /* 5. Valid submission creates one session, shows loading state, then redirects. */
           mock.setResponder(async () => ({

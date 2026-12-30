@@ -80,6 +80,12 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   // Fixed OMR 10 is displayed, plus clear consent and confirmation copy.
   assert.ok(en.includes("OMR 10"));
   assert.ok(ar.includes("10 ر.ع."));
+  assert.ok(en.includes("Omani WhatsApp phone"));
+  assert.ok(ar.includes("رقم الواتساب العماني"));
+  assert.ok(en.includes("Omani WhatsApp number only"));
+  assert.ok(ar.includes("رقم واتساب عماني فقط"));
+  assert.ok(!/international number/i.test(en));
+  assert.ok(!/رقم دولي/.test(ar));
   assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email."));
   assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني."));
   assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
@@ -107,11 +113,13 @@ test("deposit client script: localized validation, consent and safe API payload"
   for (const expected of [
     "Please enter your full name.",
     "Please enter your WhatsApp phone number.",
+    "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881).",
     "Please enter a valid email address.",
     "Please agree to receive payment and booking updates via WhatsApp and email.",
     "Please review the highlighted fields below.",
     "يرجى إدخال الاسم الكامل.",
     "يرجى إدخال رقم الواتساب.",
+    "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل 7150 0881 أو ‎+968 7150 0881).",
     "يرجى إدخال بريد إلكتروني صحيح.",
     "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
     "يرجى مراجعة الحقول المحددة أدناه.",
@@ -129,6 +137,10 @@ test("deposit client script: localized validation, consent and safe API payload"
   assert.ok(js.includes('"/api/create-deposit"'));
   assert.match(js, /window\.location\.assign\(checkoutUrl\.href\)/);
   assert.ok(!/amount|price|unit_amount|products/.test(bodyMatch[1]));
+
+  // Oman-only guidance; no international-number wording remains in client copy.
+  assert.ok(!/international number/i.test(js));
+  assert.ok(!/رقم دولي/.test(js));
 
   // No server secrets or provider tokens in any client-side asset.
   const clientFiles = ["deposit.html", "ar/deposit.html", "assets/js/deposit.js"];

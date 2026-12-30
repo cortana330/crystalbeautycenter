@@ -23,7 +23,7 @@
         nameRequired: "يرجى إدخال الاسم الكامل.",
         nameInvalid: "يجب أن يتكوّن الاسم الكامل من حرفين إلى 100 حرف.",
         phoneRequired: "يرجى إدخال رقم الواتساب.",
-        phoneInvalid: "يرجى إدخال رقم عماني محلي صحيح (مثل 7150 0881) أو رقم دولي مع رمز الدولة.",
+        phoneInvalid: "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل 7150 0881 أو ‎+968 7150 0881).",
         emailRequired: "يرجى إدخال البريد الإلكتروني.",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
         consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
@@ -40,7 +40,7 @@
         nameRequired: "Please enter your full name.",
         nameInvalid: "Full name must be between 2 and 100 characters.",
         phoneRequired: "Please enter your WhatsApp phone number.",
-        phoneInvalid: "Enter a valid Omani local number (e.g. 7150 0881) or an international number with country code.",
+        phoneInvalid: "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881).",
         emailRequired: "Please enter your email address.",
         emailInvalid: "Please enter a valid email address.",
         consentRequired: "Please agree to receive payment and booking updates via WhatsApp and email.",
@@ -77,22 +77,19 @@
     if (!trimmed || trimmed.length > 32) return null;
     if (!/^[+0-9()\-.\s]+$/.test(trimmed)) return null;
 
-    let compact = trimmed.replace(/[\s().\-]/g, "");
-    if (compact.startsWith("00")) {
-      compact = `+${compact.slice(2)}`;
-    } else if (!compact.startsWith("+")) {
-      if (/^\d{8}$/.test(compact) && compact[0] !== "0") {
-        compact = `+968${compact}`;
-      } else if (/^968\d{8}$/.test(compact)) {
-        compact = `+${compact}`;
-      } else {
-        return null;
-      }
+    const compact = trimmed.replace(/[\s().\-]/g, "");
+    let normalized = null;
+    if (/^\d{8}$/.test(compact) && compact[0] !== "0") {
+      normalized = `+968${compact}`;
+    } else if (compact.startsWith("+968")) {
+      normalized = compact;
+    } else if (compact.startsWith("00968")) {
+      normalized = `+${compact.slice(2)}`;
+    } else if (compact.startsWith("968")) {
+      normalized = `+${compact}`;
     }
 
-    if (!/^\+[1-9]\d{7,14}$/.test(compact)) return null;
-    if (compact.startsWith("+968") && compact.length !== 12) return null;
-    return compact;
+    return normalized && /^\+968\d{8}$/.test(normalized) ? normalized : null;
   };
 
   const fields = {
