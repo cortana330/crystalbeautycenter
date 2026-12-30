@@ -20,7 +20,7 @@ try {
   chromium = null;
 }
 
-const GENERIC_ERROR = "We couldn't start the payment right now. Please try again.";
+const GENERIC_ERROR = "We couldn't start the payment. Please try again.";
 
 test(
   "deposit page: form validation, pay flow, error handling and responsive layout",
