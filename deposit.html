@@ -40,33 +40,62 @@
       <section class="deposit-card" aria-labelledby="deposit-title">
         <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>For Mahva's clients</p>
         <h1 id="deposit-title">Advance Booking <em>Deposit</em></h1>
-        <p class="deposit-lede">Secure your appointment with Mahva at Crystal Beauty Center.</p>
+        <p class="deposit-lede">Secure your appointment with Mahva at Crystal Beauty Center. Add your details, then pay the fixed OMR 10 deposit through Thawani Pay.</p>
 
         <div class="deposit-amount">
           <div class="deposit-amount__copy">
             <span class="deposit-amount__label">Required deposit</span>
+            <span class="deposit-amount__note">Fixed amount · Paid securely via Thawani Pay</span>
           </div>
           <span class="deposit-amount__value">OMR 10</span>
         </div>
 
         <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
 
-        <button class="btn btn--navy btn--large deposit-pay" type="button" data-deposit-pay>Pay OMR 10 Deposit</button>
-        <p class="deposit-status" data-deposit-status role="status" aria-live="polite" hidden></p>
+        <form class="deposit-form" data-deposit-form novalidate>
+          <div class="deposit-field">
+            <label for="deposit-name">Full name</label>
+            <input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">
+            <p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden></p>
+          </div>
+
+          <div class="deposit-field">
+            <label for="deposit-phone">WhatsApp phone</label>
+            <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="7150 0881 or +968 7150 0881" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
+            <p class="deposit-field__hint" id="deposit-phone-hint">Omani local number (e.g. 7150 0881) or international number with country code.</p>
+            <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
+          </div>
+
+          <div class="deposit-field">
+            <label for="deposit-email">Email</label>
+            <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
+            <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
+          </div>
+
+          <div class="deposit-consent">
+            <input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">
+            <label for="deposit-consent">I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.</label>
+          </div>
+          <p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden></p>
+
+          <p class="deposit-status" data-deposit-status role="status" aria-live="polite" hidden></p>
+
+          <button class="btn btn--navy btn--large deposit-pay" type="submit" data-deposit-pay>Pay OMR 10 Deposit</button>
+        </form>
 
         <ol class="deposit-steps">
-          <li>Pay the OMR 10 deposit securely through Thawani Pay.</li>
-          <li>Send your payment receipt to Crystal Beauty Center on WhatsApp: <a class="deposit-whatsapp" href="https://wa.me/96896678580" target="_blank" rel="noopener"><span dir="ltr">+968 9667 8580</span></a>.</li>
-          <li>Crystal Beauty Center verifies the payment and confirms your appointment.</li>
+          <li>Enter your full name, WhatsApp number, email and consent, then pay the fixed OMR 10 deposit securely through Thawani Pay.</li>
+          <li>After the payment is verified, Crystal Beauty Center sends payment and booking updates to your WhatsApp number and email.</li>
+          <li>Receiving the deposit does not confirm your appointment. Crystal Beauty Center will contact you to confirm the final appointment; you can also message Crystal Beauty Center on WhatsApp: <a class="deposit-whatsapp" href="https://wa.me/96896678580" target="_blank" rel="noopener"><span dir="ltr">+968 9667 8580</span></a>.</li>
         </ol>
 
         <div class="deposit-whatsapp-card">
-          <p class="deposit-whatsapp-card__title">Already paid?</p>
-          <p class="deposit-whatsapp-card__text">Send your receipt to Crystal Beauty Center on WhatsApp to confirm your appointment.</p>
-          <a class="btn btn--navy deposit-whatsapp-cta" href="https://wa.me/96896678580" target="_blank" rel="noopener">Send receipt on WhatsApp</a>
+          <p class="deposit-whatsapp-card__title">Need help or want to confirm?</p>
+          <p class="deposit-whatsapp-card__text">Your final appointment still requires confirmation from Crystal Beauty Center. Message Crystal Beauty Center on WhatsApp for help or to confirm your appointment.</p>
+          <a class="btn btn--navy deposit-whatsapp-cta" href="https://wa.me/96896678580" target="_blank" rel="noopener">Message on WhatsApp</a>
         </div>
 
-        <p class="deposit-fineprint">Your appointment is confirmed only after Crystal Beauty Center verifies the payment. Paying here does not reserve a time slot by itself. Crystal Beauty Center does not see or store your card details.</p>
+        <p class="deposit-fineprint">Paying the OMR 10 deposit does not confirm or reserve an appointment. Crystal Beauty Center confirms your final appointment separately after verifying the payment. Payment and booking updates are sent by WhatsApp and email only after the payment is verified. Crystal Beauty Center does not see or store your card details.</p>
       </section>
     </div>
   </main>
