@@ -39,38 +39,58 @@
   <main id="main" class="deposit-main">
     <div class="shell deposit-shell">
       <section class="deposit-card" aria-labelledby="deposit-title">
-        <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>لعميلات ماهفا</p>
-        <h1 id="deposit-title">مقدّم <em>الحجز</em></h1>
-        <p class="deposit-lede">احجزي موعدك مع ماهفا في كريستال بيوتي سنتر. أدخلي بياناتك ثم ادفعي المبلغ الثابت البالغ 10 ر.ع. عبر ثواني باي.</p>
-
-        <div class="deposit-amount">
-          <div class="deposit-amount__copy">
-            <span class="deposit-amount__label">المبلغ المطلوب دفعه مقدماً</span>
-            <span class="deposit-amount__note">مبلغ ثابت · دفع آمن عبر ثواني باي</span>
+        <div class="deposit-hero">
+          <div class="deposit-hero__copy">
+            <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>لعميلات ماهفا</p>
+            <h1 id="deposit-title">مقدّم <em>الحجز</em></h1>
+            <p class="deposit-lede">احجزي موعدك مع ماهفا في كريستال بيوتي سنتر وادفعي العربون الثابت البالغ 10 ر.ع. عبر ثواني باي.</p>
           </div>
-          <span class="deposit-amount__value">10 ر.ع.</span>
+
+          <div class="deposit-amount">
+            <svg class="deposit-amount__art" viewBox="0 0 260 190" fill="none" aria-hidden="true" focusable="false">
+              <g stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+                <path d="M18 174V102c0-46 38-84 84-84s84 38 84 84v72" opacity=".45"/>
+                <path d="M62 174v-68c0-22 18-40 40-40s40 18 40 40v68" opacity=".65"/>
+                <path d="M130 28c14 22 20 45 12 68-8 25-30 45-58 58 9-25 23-47 46-62" opacity=".65"/>
+                <path d="M130 28c-14 22-20 45-12 68 8 25 30 45 58 58-9-25-23-47-46-62" opacity=".65"/>
+              </g>
+              <g fill="currentColor" opacity=".65">
+                <circle cx="218" cy="38" r="2.5"/>
+                <circle cx="232" cy="58" r="1.5"/>
+                <circle cx="38" cy="46" r="2"/>
+                <circle cx="246" cy="146" r="2"/>
+              </g>
+            </svg>
+            <div class="deposit-amount__copy">
+              <span class="deposit-amount__label">المبلغ المطلوب دفعه مقدماً</span>
+              <span class="deposit-amount__note">مبلغ ثابت · دفع آمن عبر ثواني باي</span>
+            </div>
+            <span class="deposit-amount__value">10 ر.ع.</span>
+          </div>
         </div>
 
         <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
 
         <form class="deposit-form" data-deposit-form novalidate>
-          <div class="deposit-field">
-            <label for="deposit-name">الاسم الكامل</label>
-            <input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">
-            <p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden></p>
-          </div>
+          <div class="deposit-form__grid">
+            <div class="deposit-field">
+              <label for="deposit-name">الاسم الكامل</label>
+              <input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">
+              <p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden></p>
+            </div>
 
-          <div class="deposit-field">
-            <label for="deposit-phone">رقم الواتساب العماني</label>
-            <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="7150 0881 / +968 7150 0881" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
-            <p class="deposit-field__hint" id="deposit-phone-hint">رقم واتساب عماني فقط — <bdi dir="ltr">8</bdi> أرقام محلية (مثل <bdi dir="ltr">7150 0881</bdi>) أو <bdi dir="ltr">+968 7150 0881</bdi>.</p>
-            <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
-          </div>
+            <div class="deposit-field">
+              <label for="deposit-phone">رقم الواتساب العماني</label>
+              <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="7150 0881 / +968 7150 0881" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
+              <p class="deposit-field__hint" id="deposit-phone-hint">رقم واتساب عماني فقط — <bdi dir="ltr">8</bdi> أرقام محلية (مثل <bdi dir="ltr">7150 0881</bdi>) أو <bdi dir="ltr">+968 7150 0881</bdi>.</p>
+              <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
+            </div>
 
-          <div class="deposit-field">
-            <label for="deposit-email">البريد الإلكتروني</label>
-            <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
-            <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
+            <div class="deposit-field deposit-field--wide">
+              <label for="deposit-email">البريد الإلكتروني</label>
+              <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
+              <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
+            </div>
           </div>
 
           <div class="deposit-consent">
@@ -85,18 +105,59 @@
         </form>
 
         <ol class="deposit-steps">
-          <li>أدخلي اسمك الكامل ورقم واتساب وبريدك الإلكتروني وموافقتك، ثم ادفعي العربون الثابت البالغ 10 ر.ع. بأمان عبر ثواني باي.</li>
-          <li>بعد التحقق من الدفع، ترسل كريستال بيوتي سنتر تحديثات الدفع والحجز إلى رقم واتساب وبريدك الإلكتروني.</li>
-          <li>استلام العربون لا يؤكد موعدك. ستتواصل معك كريستال بيوتي سنتر لتأكيد الموعد النهائي؛ ويمكنك أيضاً مراسلة كريستال بيوتي سنتر عبر واتساب: <a class="deposit-whatsapp" href="https://wa.me/96896678580" target="_blank" rel="noopener"><span dir="ltr">+968 9667 8580</span></a>.</li>
+          <li class="deposit-step">
+            <span class="deposit-step__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" focusable="false">
+                <rect x="3" y="5.5" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="deposit-step__copy">
+              <span class="deposit-step__title">أدخلي البيانات وادفعي</span>
+              <span class="deposit-step__text">ادفعي العربون الثابت البالغ 10 ر.ع. بأمان عبر ثواني باي.</span>
+            </div>
+          </li>
+          <li class="deposit-step">
+            <span class="deposit-step__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" focusable="false">
+                <path d="M12 3.5 19 6v5.5c0 4.1-2.8 7.2-7 8.9-4.2-1.7-7-4.8-7-8.9V6l7-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <div class="deposit-step__copy">
+              <span class="deposit-step__title">التحقق من الدفع</span>
+              <span class="deposit-step__text">تتحقق كريستال بيوتي سنتر من الدفع وترسل تحديثات الدفع والحجز عبر واتساب أو البريد الإلكتروني بعد التحقق من الدفع.</span>
+            </div>
+          </li>
+          <li class="deposit-step">
+            <span class="deposit-step__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" focusable="false">
+                <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-3 2v-5.2A7.5 7.5 0 1 1 20 11.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M8.5 11.5h7M8.5 14.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <div class="deposit-step__copy">
+              <span class="deposit-step__title">الموعد النهائي</span>
+              <span class="deposit-step__text">تؤكّد كريستال بيوتي سنتر الموعد النهائي معك عبر واتساب أو البريد الإلكتروني. استلام العربون لا يؤكد موعدك.</span>
+            </div>
+          </li>
         </ol>
 
-        <div class="deposit-whatsapp-card">
-          <p class="deposit-whatsapp-card__title">هل تحتاجين مساعدة أو تأكيد الموعد؟</p>
-          <p class="deposit-whatsapp-card__text">لا يزال الموعد النهائي يتطلب تأكيداً من كريستال بيوتي سنتر. راسلي كريستال بيوتي سنتر عبر واتساب للمساعدة أو لتأكيد موعدك.</p>
-          <a class="btn btn--navy deposit-whatsapp-cta" href="https://wa.me/96896678580" target="_blank" rel="noopener">راسلينا عبر واتساب</a>
+        <div class="deposit-help">
+          <span class="deposit-help__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" focusable="false">
+              <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-3 2v-5.2A7.5 7.5 0 1 1 20 11.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M8.5 11.5h7M8.5 14.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="deposit-help__copy">
+            <p class="deposit-help__title">هل تحتاجين مساعدة أو تأكيد الموعد؟</p>
+            <p class="deposit-help__text">راسلي كريستال بيوتي سنتر عبر واتساب: <span dir="ltr">+968 9667 8580</span></p>
+          </div>
+          <a class="btn btn--ghost deposit-whatsapp-cta" href="https://wa.me/96896678580" target="_blank" rel="noopener">راسلينا عبر واتساب</a>
         </div>
 
-        <p class="deposit-fineprint">دفع العربون البالغ 10 ر.ع. لا يؤكد الموعد ولا يحجزه. تؤكد كريستال بيوتي سنتر موعدك النهائي بشكل منفصل بعد التحقق من الدفع. تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني فقط بعد التحقق من الدفع. لا تطّلع كريستال بيوتي سنتر على بيانات بطاقتك ولا تحفظها.</p>
+        <p class="deposit-fineprint">تتم معالجة الدفع بأمان عبر ثواني باي. لا تطّلع كريستال بيوتي سنتر على بيانات بطاقتك ولا تحفظها.</p>
       </section>
     </div>
   </main>

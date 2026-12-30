@@ -131,9 +131,9 @@ test(
             "Email",
             "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
             "Pay OMR 10 Deposit",
-            "After the payment is verified",
+            "Crystal Beauty Center verifies your payment",
             "Receiving the deposit does not confirm your appointment",
-            "confirmed separately after verifying the payment",
+            "Crystal Beauty Center contacts you to confirm the final appointment",
             "Message on WhatsApp",
           ]) {
             assert.ok(bodyText.includes(expected), `page should mention: ${expected}`);
@@ -149,13 +149,11 @@ test(
           }
 
           const whatsapp = page.locator('a[href="https://wa.me/96896678580"]');
-          assert.equal(await whatsapp.count(), 2, "deposit page should have step and CTA WhatsApp links");
-          for (let index = 0; index < 2; index += 1) {
-            assert.ok(await whatsapp.nth(index).isVisible(), "WhatsApp link should be visible");
-            assert.equal(await whatsapp.nth(index).getAttribute("target"), "_blank");
-            assert.equal(await whatsapp.nth(index).getAttribute("rel"), "noopener");
-          }
-          assert.match((await whatsapp.first().textContent()).trim(), /\+968 9667 8580/);
+          assert.equal(await whatsapp.count(), 1, "deposit page should have one compact WhatsApp contact action");
+          assert.ok(await whatsapp.isVisible(), "WhatsApp contact action should be visible");
+          assert.equal(await whatsapp.getAttribute("target"), "_blank");
+          assert.equal(await whatsapp.getAttribute("rel"), "noopener");
+          assert.match(bodyText, /\+968 9667 8580/);
           const whatsappCta = page.locator(".deposit-whatsapp-cta");
           assert.equal((await whatsappCta.textContent()).trim(), "Message on WhatsApp");
           assert.equal(await whatsappCta.getAttribute("href"), "https://wa.me/96896678580");

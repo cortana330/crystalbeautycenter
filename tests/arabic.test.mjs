@@ -133,8 +133,8 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   for (const html of [enDeposit, arDeposit]) {
     assert.equal(
       (html.match(/href="https:\/\/wa\.me\/96896678580"/g) || []).length,
-      2,
-      "each deposit page should link the WhatsApp contact in the steps and in the CTA card"
+      1,
+      "each deposit page should have one compact WhatsApp contact action"
     );
     assert.ok(html.includes('rel="noopener"'));
     assert.ok(!html.includes("opens in a new tab"));
@@ -343,13 +343,11 @@ test(
           assert.ok(!depositText.includes("Crystal Beauty Center"));
           assert.ok(!depositText.includes("Fixed for every service"));
           const arWhatsapp = page.locator('a[href="https://wa.me/96896678580"]');
-          assert.equal(await arWhatsapp.count(), 2);
-          for (let index = 0; index < 2; index += 1) {
-            assert.ok(await arWhatsapp.nth(index).isVisible());
-            assert.equal(await arWhatsapp.nth(index).getAttribute("target"), "_blank");
-            assert.equal(await arWhatsapp.nth(index).getAttribute("rel"), "noopener");
-          }
-          assert.match((await arWhatsapp.first().textContent()).trim(), /\+968 9667 8580/);
+          assert.equal(await arWhatsapp.count(), 1);
+          assert.ok(await arWhatsapp.isVisible());
+          assert.equal(await arWhatsapp.getAttribute("target"), "_blank");
+          assert.equal(await arWhatsapp.getAttribute("rel"), "noopener");
+          assert.match(depositText, /\+968 9667 8580/);
           const arWhatsappCta = page.locator(".deposit-whatsapp-cta");
           assert.equal((await arWhatsappCta.textContent()).trim(), "راسلينا عبر واتساب");
           assert.equal(await arWhatsappCta.getAttribute("href"), "https://wa.me/96896678580");
@@ -467,7 +465,7 @@ test(
           await page.goto(`${app.url}/deposit`, { waitUntil: "load" });
           assert.equal(await page.getAttribute("html", "lang"), "en");
           assert.equal(await page.locator(".site-header .lang-switch").getAttribute("href"), "/ar/deposit");
-          assert.equal(await page.locator('a[href="https://wa.me/96896678580"]').count(), 2);
+          assert.equal(await page.locator('a[href="https://wa.me/96896678580"]').count(), 1);
           assert.equal(
             (await page.locator(".deposit-whatsapp-cta").textContent()).trim(),
             "Message on WhatsApp"

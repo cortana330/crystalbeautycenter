@@ -9,104 +9,136 @@
 }
 
 .deposit-shell {
-  padding-block: clamp(40px, 7vw, 88px);
+  padding-block: clamp(28px, 5vw, 64px);
 }
 
 .deposit-card {
-  max-width: 760px;
+  max-width: 960px;
   margin-inline: auto;
-  padding: clamp(28px, 5vw, 60px);
+  padding: clamp(24px, 4.5vw, 52px);
   background: var(--white);
   border: 1px solid var(--line);
   box-shadow: 0 30px 70px rgba(10, 35, 56, 0.06);
 }
 
-.deposit-card .eyebrow {
-  margin-bottom: 18px;
+.deposit-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  gap: clamp(22px, 4vw, 46px);
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.deposit-hero__copy .eyebrow {
+  margin-bottom: 12px;
 }
 
 .deposit-card h1 {
-  margin-bottom: 20px;
-  font-size: clamp(2.5rem, 5.6vw, 4.5rem);
-  line-height: 1;
+  margin-bottom: 14px;
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 0.98;
 }
 
 .deposit-lede {
-  max-width: 56ch;
+  max-width: 42ch;
   color: var(--muted);
-  font-size: clamp(0.96rem, 1.1vw, 1.05rem);
-  line-height: 1.75;
+  font-size: clamp(0.95rem, 1.1vw, 1.03rem);
+  line-height: 1.65;
 }
 
 .deposit-amount {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px 24px;
-  margin-block: 28px;
-  padding: 20px 24px;
-  background: var(--ivory);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--blue);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 188px;
+  padding: 22px 24px;
+  overflow: hidden;
+  background: var(--navy-deep);
+  border: 1px solid rgba(250, 248, 244, 0.14);
+  color: var(--ivory);
+}
+
+.deposit-amount__art {
+  position: absolute;
+  inset-inline-end: -10px;
+  bottom: -26px;
+  width: min(72%, 230px);
+  height: auto;
+  color: var(--aqua);
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .deposit-amount__copy {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 3px;
 }
 
 .deposit-amount__label {
-  color: var(--navy);
-  font-size: 0.72rem;
+  color: var(--aqua-soft);
+  font-size: 0.66rem;
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
 .deposit-amount__note {
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.55;
+  color: rgba(250, 248, 244, 0.72);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .deposit-amount__value {
-  color: var(--navy-deep);
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  color: var(--white);
   font-family: var(--sans);
-  font-size: clamp(2.4rem, 5vw, 3.2rem);
+  font-size: clamp(2.8rem, 5vw, 3.7rem);
   font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
 .deposit-notice,
 .deposit-status {
-  margin-bottom: 18px;
-  padding: 14px 18px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
   background: var(--ivory);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--blue);
+  border-inline-start: 3px solid var(--blue);
   color: var(--ink);
-  font-size: 0.9rem;
-  line-height: 1.65;
+  font-size: 0.88rem;
+  line-height: 1.6;
 }
 
 .deposit-notice[data-tone="cancelled"] {
-  border-left-color: var(--muted);
+  border-inline-start-color: var(--muted);
 }
 
 .deposit-status[data-tone="error"] {
-  border-left-color: #983b26;
+  border-inline-start-color: #983b26;
   background: #fbf4f1;
   color: #6f2a1a;
 }
 
 .deposit-form {
   display: grid;
-  gap: 18px;
-  margin-block: 24px 4px;
+  gap: 16px;
+  margin-block: 0 6px;
+}
+
+.deposit-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+  align-items: start;
 }
 
 .deposit-field {
@@ -115,9 +147,13 @@
   min-width: 0;
 }
 
+.deposit-field--wide {
+  grid-column: 1 / -1;
+}
+
 .deposit-field label {
   color: var(--navy);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -128,13 +164,13 @@
 .deposit-field input[type="email"] {
   width: 100%;
   min-width: 0;
-  padding: 13px 14px;
+  padding: 12px 13px;
   background: var(--white);
   border: 1px solid var(--line-strong);
   border-radius: 0;
   color: var(--ink);
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.98rem;
   line-height: 1.4;
 }
 
@@ -151,20 +187,20 @@
 
 .deposit-field__hint {
   color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.55;
+  font-size: 0.76rem;
+  line-height: 1.5;
 }
 
 .deposit-field__error {
   color: #6f2a1a;
   font-size: 0.8rem;
   font-weight: 500;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .deposit-field__hint bdi,
 .deposit-field__error bdi,
-.deposit-whatsapp span[dir="ltr"] {
+.deposit-help span[dir="ltr"] {
   direction: ltr;
   unicode-bidi: isolate;
   white-space: nowrap;
@@ -178,8 +214,8 @@
 }
 
 .deposit-consent input {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   margin: 2px 0 0;
   accent-color: var(--navy);
   cursor: pointer;
@@ -192,8 +228,8 @@
 
 .deposit-consent label {
   color: var(--ink);
-  font-size: 0.88rem;
-  line-height: 1.65;
+  font-size: 0.86rem;
+  line-height: 1.6;
   cursor: pointer;
 }
 
@@ -213,103 +249,199 @@
 }
 
 .deposit-steps {
-  counter-reset: deposit-step;
   display: grid;
-  gap: 14px;
-  margin-top: 30px;
-  padding: 26px 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 26px;
+  padding-top: 22px;
   border-top: 1px solid var(--line);
   list-style: none;
 }
 
-.deposit-steps li {
-  position: relative;
-  padding-left: 38px;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.65;
-}
-
-.deposit-steps li::before {
-  counter-increment: deposit-step;
-  content: counter(deposit-step);
-  position: absolute;
-  left: 0;
-  top: 1px;
+.deposit-step {
   display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  color: var(--navy);
-  font-size: 0.68rem;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.deposit-fineprint {
-  margin-top: 24px;
-  color: var(--muted);
-  font-size: 0.8rem;
-  line-height: 1.7;
-}
-
-.deposit-whatsapp {
-  color: var(--blue);
-  font-weight: 500;
-  white-space: nowrap;
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-  transition: color 0.2s var(--ease), text-decoration-color 0.2s var(--ease);
-}
-
-.deposit-whatsapp:hover {
-  color: var(--navy);
-  text-decoration-color: var(--navy);
-}
-
-.deposit-whatsapp-card {
-  display: grid;
-  gap: 4px;
-  margin-top: 24px;
-  padding: 20px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 13px;
   background: var(--ivory);
   border: 1px solid var(--line);
 }
 
-.deposit-whatsapp-card__title {
-  color: var(--navy);
-  font-size: 0.95rem;
-  font-weight: 500;
-  line-height: 1.6;
+.deposit-step__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--blue);
 }
 
-.deposit-whatsapp-card__text {
-  margin-bottom: 12px;
+.deposit-step__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.deposit-step__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deposit-step__title {
+  color: var(--navy);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.deposit-step__text {
   color: var(--muted);
-  font-size: 0.88rem;
-  line-height: 1.7;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.deposit-help {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 13px 15px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+}
+
+.deposit-help__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--blue);
+}
+
+.deposit-help__icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.deposit-help__copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
+
+.deposit-help__title {
+  color: var(--navy);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.deposit-help__text {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.deposit-help__text span {
+  color: var(--navy);
+  font-weight: 500;
 }
 
 .deposit-whatsapp-cta {
-  width: 100%;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
-@media (max-width: 520px) {
-  .deposit-amount {
+.deposit-fineprint {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 820px) {
+  .deposit-hero {
     grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .deposit-lede {
+    max-width: 52ch;
+  }
+
+  .deposit-amount {
+    min-height: 154px;
+    padding: 19px 21px;
+  }
+
+  .deposit-steps {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .deposit-step {
+    padding: 11px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .deposit-shell {
+    padding-block: 22px 34px;
+  }
+
+  .deposit-card {
+    padding: 24px 18px;
+  }
+
+  .deposit-hero {
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+
+  .deposit-amount {
+    min-height: 140px;
   }
 
   .deposit-amount__value {
-    font-size: 2.6rem;
+    font-size: 2.7rem;
   }
-}
 
-@media (max-width: 700px) {
-  .deposit-card {
-    padding: 28px 22px;
+  .deposit-form__grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .deposit-field--wide {
+    grid-column: auto;
+  }
+
+  .deposit-help {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 12px;
+  }
+
+  .deposit-help__copy {
+    flex-basis: calc(100% - 48px);
+  }
+
+  .deposit-whatsapp-cta {
+    width: 100%;
+  }
+
+  .deposit-fineprint {
+    text-align: start;
   }
 }
 
@@ -344,14 +476,6 @@
     width: 92px;
   }
 
-  .deposit-whatsapp-card {
-    padding: 16px;
-  }
-
-  .deposit-whatsapp-cta {
-    padding-inline: 16px;
-  }
-
   .deposit-page .header-actions .btn {
     padding: 10px 9px;
     font-size: 0.55rem;
@@ -363,6 +487,18 @@
   }
 
   .deposit-card {
-    padding: 24px 18px;
+    padding: 22px 15px;
+  }
+
+  .deposit-amount {
+    padding: 17px 18px;
+  }
+
+  .deposit-amount__value {
+    font-size: 2.45rem;
+  }
+
+  .deposit-help {
+    padding: 12px;
   }
 }

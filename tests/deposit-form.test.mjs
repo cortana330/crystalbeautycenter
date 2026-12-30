@@ -90,16 +90,30 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني."));
   assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
   assert.ok(ar.includes("استلام العربون لا يؤكد موعدك"));
-  assert.ok(en.includes("After the payment is verified"));
+  assert.ok(en.includes("Crystal Beauty Center verifies your payment"));
+  assert.ok(ar.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
   assert.ok(ar.includes("بعد التحقق من الدفع"));
-  assert.ok(en.includes("Payment and booking updates are sent by WhatsApp and email only after the payment is verified."));
-  assert.ok(ar.includes("تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني فقط بعد التحقق من الدفع."));
-  assert.ok(en.includes("Crystal Beauty Center confirms your final appointment separately after verifying the payment."));
-  assert.ok(ar.includes("تؤكد كريستال بيوتي سنتر موعدك النهائي بشكل منفصل بعد التحقق من الدفع."));
+  assert.ok(en.includes("sends updates via WhatsApp or email"));
+  assert.ok(ar.includes("ترسل تحديثات الدفع والحجز عبر واتساب أو البريد الإلكتروني"));
+  assert.ok(en.includes("Crystal Beauty Center contacts you to confirm the final appointment"));
+  assert.ok(ar.includes("تؤكّد كريستال بيوتي سنتر الموعد النهائي"));
   assert.ok(!/payment (?:was |has been )?(?:received|confirmed|verified)/i.test(en));
   assert.ok(!en.includes("Mahva verifies"));
   assert.ok(!ar.includes("Mahva"));
   assert.ok(!ar.includes("Crystal Beauty Center"));
+
+  // Compact visual layout: hero visual panel, 3 icon steps, one help action, no inline styles or remote images.
+  for (const [label, html] of [
+    ["EN", en],
+    ["AR", ar],
+  ]) {
+    assert.equal((html.match(/class="deposit-step"/g) || []).length, 3, `${label} should have 3 steps`);
+    assert.equal((html.match(/class="deposit-step__icon"/g) || []).length, 3, `${label} steps should be icon steps`);
+    assert.ok(html.includes('class="deposit-amount__art"'), `${label} should include decorative vector`);
+    assert.ok(html.includes('class="deposit-help"'), `${label} should include compact help action`);
+    assert.ok(!/\sstyle="/i.test(html), `${label} must not use inline style attributes`);
+    assert.ok(!/<img[^>]+src="https?:\/\//i.test(html), `${label} must not use remote images`);
+  }
 
   // Deposit pages stay out of homepage links and the sitemap.
   assert.ok(!enHome.includes('href="/deposit"'));

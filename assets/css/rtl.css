@@ -434,75 +434,32 @@ html[dir="rtl"] .deposit-card h1 {
 }
 
 html[dir="rtl"] .deposit-lede {
-  max-width: 58ch;
-  line-height: 1.95;
-}
-
-html[dir="rtl"] .deposit-amount {
-  border-left: 1px solid var(--line);
-  border-right: 3px solid var(--blue);
+  max-width: 46ch;
+  line-height: 1.9;
 }
 
 html[dir="rtl"] .deposit-amount__label {
   font-size: 0.82rem;
   line-height: 1.6;
+  letter-spacing: 0;
   text-transform: none;
 }
 
 html[dir="rtl"] .deposit-amount__note {
-  font-size: 0.88rem;
-  line-height: 1.7;
+  font-size: 0.86rem;
+  line-height: 1.65;
 }
 
 html[dir="rtl"] .deposit-amount__value {
   font-family: var(--sans);
-  font-size: clamp(2rem, 4.6vw, 2.8rem);
+  font-size: clamp(2.2rem, 4.8vw, 3.2rem);
   letter-spacing: 0;
 }
 
 html[dir="rtl"] .deposit-notice,
 html[dir="rtl"] .deposit-status {
-  border-left: 1px solid var(--line);
-  border-right: 3px solid var(--blue);
-  font-size: 0.95rem;
-  line-height: 1.85;
-}
-
-html[dir="rtl"] .deposit-notice[data-tone="cancelled"] {
-  border-left-color: var(--line);
-  border-right-color: var(--muted);
-}
-
-html[dir="rtl"] .deposit-status[data-tone="error"] {
-  border-left-color: var(--line);
-  border-right-color: #983b26;
-}
-
-html[dir="rtl"] .deposit-steps li {
-  padding-left: 0;
-  padding-right: 38px;
-  font-size: 0.95rem;
-  line-height: 1.85;
-}
-
-html[dir="rtl"] .deposit-steps li::before {
-  left: auto;
-  right: 0;
-}
-
-html[dir="rtl"] .deposit-fineprint {
-  font-size: 0.88rem;
-  line-height: 1.9;
-}
-
-html[dir="rtl"] .deposit-whatsapp-card__title {
-  font-size: 1rem;
-  line-height: 1.7;
-}
-
-html[dir="rtl"] .deposit-whatsapp-card__text {
   font-size: 0.92rem;
-  line-height: 1.9;
+  line-height: 1.8;
 }
 
 html[dir="rtl"] .deposit-field label {
@@ -514,13 +471,41 @@ html[dir="rtl"] .deposit-field label {
 
 html[dir="rtl"] .deposit-field__hint,
 html[dir="rtl"] .deposit-field__error {
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+
+html[dir="rtl"] .deposit-consent label {
+  font-size: 0.92rem;
+  line-height: 1.8;
+}
+
+html[dir="rtl"] .deposit-step__title {
+  font-size: 0.88rem;
+  letter-spacing: 0;
+  line-height: 1.6;
+  text-transform: none;
+}
+
+html[dir="rtl"] .deposit-step__text {
   font-size: 0.86rem;
   line-height: 1.75;
 }
 
-html[dir="rtl"] .deposit-consent label {
-  font-size: 0.95rem;
-  line-height: 1.85;
+html[dir="rtl"] .deposit-help__title {
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+html[dir="rtl"] .deposit-help__text {
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+html[dir="rtl"] .deposit-fineprint {
+  font-size: 0.8rem;
+  line-height: 1.8;
+  text-align: start;
 }
 
 /* Responsive RTL resets */
