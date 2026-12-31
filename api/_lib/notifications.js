@@ -14,6 +14,8 @@ const REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_RESEND_BASE = "https://api.resend.com";
 const DEFAULT_WHATSAPP_BASE = "https://graph.facebook.com";
 const DEFAULT_WHATSAPP_VERSION = "v27.0";
+const MAX_WHATSAPP_ERROR_TOKEN_LENGTH = 120;
+const MAX_WHATSAPP_DETAIL_LENGTH = 48;
 const WHATSAPP_SENDER_NUMBER = "96871500881";
 const SALON_MANUAL_WHATSAPP = "+968 9667 8580";
 
@@ -325,6 +327,107 @@ async function sendEmail(config, kind, booking) {
   return { ok: true };
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function safeMetaNumber(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const text = String(Math.trunc(value));
+    return /^\d{1,10}$/.test(text) ? text : "";
+  }
+  if (typeof value === "string") {
+    const text = value.trim();
+    return /^\d{1,10}$/.test(text) ? text : "";
+  }
+  return "";
+}
+
+function sanitizeMetaDetail(value, sensitiveValues = []) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  let text = String(value).trim();
+  if (!text) return "";
+  text = text.slice(0, 300);
+
+  const sensitive = sensitiveValues
+    .filter((item) => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const secret of sensitive) {
+    text = text.replace(new RegExp(escapeRegExp(secret), "gi"), " ");
+  }
+
+  text = text
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\+?\d[\d\s().-]{5,}\d/g, " ")
+    .replace(/\b\d{5,}\b/g, " ")
+    .replace(/\b[A-Za-z0-9_-]{20,}\b/g, " ")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase();
+
+  for (const secret of sensitive) {
+    const slug = secret.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (slug.length >= 3) text = text.split(slug).join("_");
+  }
+
+  return text
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, MAX_WHATSAPP_DETAIL_LENGTH)
+    .replace(/_+$/g, "");
+}
+
+function buildWhatsAppHttpError(status, payload, sensitiveValues = []) {
+  const base = `whatsapp_http_${status}`;
+  const metaError =
+    payload &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    payload.error &&
+    typeof payload.error === "object" &&
+    !Array.isArray(payload.error)
+      ? payload.error
+      : null;
+  if (!metaError) return base;
+
+  const parts = [base];
+  const code = safeMetaNumber(metaError.code);
+  const subcode = safeMetaNumber(metaError.error_subcode);
+  if (code) parts.push(`code${code}`);
+  if (subcode) parts.push(`subcode${subcode}`);
+
+  const details =
+    metaError.error_data &&
+    typeof metaError.error_data === "object" &&
+    !Array.isArray(metaError.error_data) &&
+    typeof metaError.error_data.details === "string"
+      ? metaError.error_data.details
+      : "";
+  const detail =
+    sanitizeMetaDetail(details, sensitiveValues) ||
+    sanitizeMetaDetail(metaError.message, sensitiveValues);
+  if (detail) parts.push(detail);
+
+  return parts
+    .join("_")
+    .slice(0, MAX_WHATSAPP_ERROR_TOKEN_LENGTH)
+    .replace(/_+$/g, "");
+}
+
+async function readWhatsAppHttpError(response, sensitiveValues = []) {
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  return buildWhatsAppHttpError(response.status, payload, sensitiveValues);
+}
+
 async function sendWhatsApp(config, kind, booking) {
   if (kind === "salon") {
     const salonNumber =
@@ -360,7 +463,15 @@ async function sendWhatsApp(config, kind, booking) {
   }
 
   if (!response.ok) {
-    return { ok: false, error: `whatsapp_http_${response.status}` };
+    const sensitiveValues = [
+      config.whatsapp.accessToken,
+      config.whatsapp.salonNumber,
+      config.salonNumber,
+      booking && booking.customer ? booking.customer.fullName : "",
+      booking && booking.customer ? booking.customer.email : "",
+      booking && booking.customer ? booking.customer.phone : "",
+    ];
+    return { ok: false, error: await readWhatsAppHttpError(response, sensitiveValues) };
   }
 
   return { ok: true };

@@ -382,7 +382,10 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
         const emailResult = await sendNotificationChannel(config, "emailSalon", booking);
         const whatsappResult = await sendNotificationChannel(config, "whatsappSalon", booking);
         assert.deepEqual(emailResult, { ok: false, error: "email_http_500" });
-        assert.deepEqual(whatsappResult, { ok: false, error: "whatsapp_http_400" });
+        assert.deepEqual(whatsappResult, {
+          ok: false,
+          error: "whatsapp_http_400_code132000_bad_template",
+        });
         assert.ok(!JSON.stringify(emailResult).includes(TEST_RESEND_KEY));
         assert.ok(!JSON.stringify(whatsappResult).includes(TEST_WHATSAPP_TOKEN));
       }
@@ -415,4 +418,59 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
       });
     }
   );
+});
+
+test("WhatsApp HTTP errors persist sanitized Meta code, subcode and detail without secrets or PII", async () => {
+  const whatsapp = await startMockWhatsApp();
+  try {
+    const booking = makeBooking();
+    const details = [
+      "Permission denied for",
+      booking.customer.phone,
+      booking.customer.email,
+      booking.customer.fullName,
+      TEST_WHATSAPP_TOKEN,
+      "https://example.test/private",
+    ].join(" ");
+    whatsapp.setResponder(async () => ({
+      status: 400,
+      body: {
+        error: {
+          code: 10,
+          error_subcode: 2593181,
+          message: `Application does not have permission for this action ${TEST_WHATSAPP_TOKEN}`,
+          error_data: { details },
+        },
+      },
+    }));
+
+    await withEnv(
+      {
+        WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
+        WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
+        WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+        WHATSAPP_API_BASE: whatsapp.url,
+      },
+      async () => {
+        const config = readNotificationsConfig();
+        const result = await sendNotificationChannel(config, "whatsappCustomer", booking);
+        assert.equal(result.ok, false);
+        assert.match(result.error, /^whatsapp_http_400_code10_subcode2593181_[a-z0-9_]+$/);
+        assert.ok(result.error.length <= 120);
+        for (const secret of [
+          TEST_WHATSAPP_TOKEN,
+          booking.customer.phone,
+          booking.customer.email,
+          booking.customer.fullName,
+          "example.test",
+        ]) {
+          assert.ok(!result.error.includes(secret), `error must not contain ${secret}`);
+        }
+        assert.ok(!result.error.includes("+"));
+        assert.ok(!result.error.includes("@"));
+      }
+    );
+  } finally {
+    await whatsapp.close();
+  }
 });

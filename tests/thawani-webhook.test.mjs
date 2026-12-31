@@ -419,7 +419,19 @@ test("webhook retries only failed channels and never resends successful ones", a
         record.body.to === "96870000000" &&
         record.body.template.name === "deposit_salon"
       ) {
-        return { status: 400, body: { error: { code: 132000, message: "mock meta failure" } } };
+        return {
+          status: 400,
+          body: {
+            error: {
+              code: 10,
+              error_subcode: 2593181,
+              message: `mock meta failure ${TEST_WHATSAPP_TOKEN}`,
+              error_data: {
+                details: `Blocked aisha@example.com +96871500881 Aisha Al Balushi ${TEST_WHATSAPP_TOKEN}`,
+              },
+            },
+          },
+        };
       }
       return { status: 200, body: { messages: [{ id: "wamid.ok" }] } };
     });
@@ -451,7 +463,22 @@ test("webhook retries only failed channels and never resends successful ones", a
     assert.equal(afterFirst.notifications.emailCustomer.lastError, "email_http_500");
     assert.equal(afterFirst.notifications.whatsappSalon.status, "failed");
     assert.equal(afterFirst.notifications.whatsappSalon.attempts, 1);
-    assert.equal(afterFirst.notifications.whatsappSalon.lastError, "whatsapp_http_400");
+    assert.match(
+      afterFirst.notifications.whatsappSalon.lastError,
+      /^whatsapp_http_400_code10_subcode2593181_blocked$/
+    );
+    for (const secret of [
+      TEST_WHATSAPP_TOKEN,
+      "aisha@example.com",
+      "+96871500881",
+      "Aisha Al Balushi",
+    ]) {
+      assert.ok(
+        !afterFirst.notifications.whatsappSalon.lastError.includes(secret),
+        "stored WhatsApp error must not contain secrets or customer PII"
+      );
+      assert.ok(!first.text.includes(secret), "webhook response must not contain secrets or PII");
+    }
     assert.equal(afterFirst.notifications.whatsappCustomer.status, "sent");
     assert.equal(afterFirst.notifications.whatsappCustomer.attempts, 1);
 
