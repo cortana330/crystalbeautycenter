@@ -8,6 +8,8 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import createDepositHandler from "../api/create-deposit.js";
 import webhookHandler from "../api/thawani/webhook.js";
+import depositStatusHandler from "../api/deposit-status.js";
+import depositInvoiceHandler from "../api/deposit-invoice.js";
 
 export const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -16,8 +18,6 @@ export const TEST_PUBLIC = "pk_test_public";
 export const TEST_WEBHOOK_SECRET = "whsec_test_webhook_secret";
 export const TEST_UPSTASH_TOKEN = "test_upstash_token_do_not_leak";
 export const TEST_RESEND_KEY = "re_test_resend_key_do_not_leak";
-export const TEST_WHATSAPP_TOKEN = "test_whatsapp_token_do_not_leak";
-export const TEST_WHATSAPP_PHONE_ID = "123456789012345";
 
 export function withEnv(overrides, fn) {
   const previous = new Map();
@@ -295,56 +295,6 @@ export async function startMockResend() {
   };
 }
 
-/** WhatsApp Cloud API mock (POST /<version>/<phone-number-id>/messages). */
-export async function startMockWhatsApp() {
-  const requests = [];
-  let responder = async () => ({
-    status: 200,
-    body: { messages: [{ id: "wamid.test.123" }] },
-  });
-
-  const server = http.createServer(async (req, res) => {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const rawBody = Buffer.concat(chunks).toString("utf8");
-    const url = new URL(req.url, "http://127.0.0.1");
-
-    if (req.method === "POST" && /^\/v\d+\.\d+\/[^/]+\/messages$/.test(url.pathname)) {
-      let body = null;
-      try {
-        body = JSON.parse(rawBody);
-      } catch {
-        body = null;
-      }
-      const record = { method: req.method, url: req.url, headers: req.headers, body, rawBody };
-      requests.push(record);
-      const result = await responder(record);
-      if (result.delayMs) await new Promise((resolve) => setTimeout(resolve, result.delayMs));
-      res.statusCode = result.status ?? 200;
-      res.setHeader("Content-Type", "application/json");
-      if (typeof result.raw === "string") res.end(result.raw);
-      else res.end(JSON.stringify(result.body));
-      return;
-    }
-
-    res.statusCode = 404;
-    res.end("not found");
-  });
-
-  const port = await listen(server);
-  return {
-    url: `http://127.0.0.1:${port}`,
-    requests,
-    setResponder(fn) {
-      responder = fn;
-    },
-    reset() {
-      requests.length = 0;
-    },
-    close: () => closeServer(server),
-  };
-}
-
 /** Starts Thawani + Upstash mocks and returns env overrides for the deposit API. */
 export async function startDepositServices() {
   const thawani = await startMockThawani();
@@ -474,6 +424,16 @@ export async function startAppServer() {
 
     if (pathname === "/api/thawani/webhook") {
       await forwardToWebHandler(webhookHandler, req, res);
+      return;
+    }
+
+    if (pathname === "/api/deposit-status") {
+      await forwardToWebHandler(depositStatusHandler, req, res);
+      return;
+    }
+
+    if (pathname === "/api/deposit-invoice") {
+      await forwardToWebHandler(depositInvoiceHandler, req, res);
       return;
     }
 

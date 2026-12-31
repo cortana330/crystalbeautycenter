@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -196,6 +197,28 @@ test(
     const mock = services.thawani;
     const app = await startAppServer();
     let browser = null;
+    const paidReference = "mahva-deposit-1767000000000-abcdef123457";
+    const seedPaidBooking = (reference) => {
+      services.redis.store.set(
+        `deposit:booking:${reference}`,
+        JSON.stringify({
+          reference,
+          status: "paid",
+          sessionId: "sess_paid_ar_123",
+          language: "ar",
+          consent: true,
+          customer: { fullName: "عائشة البلوشي", phone: "+96871500881", email: "aisha@example.com" },
+          createdAt: "2026-12-31T08:00:00.000Z",
+          updatedAt: "2026-12-31T08:12:34.000Z",
+          paidAt: "2026-12-31T08:12:34.000Z",
+          thawaniInvoice: "inv_ar_123",
+          notifications: {
+            emailSalon: { status: "sent", attempts: 1 },
+            emailCustomer: { status: "sent", attempts: 1 },
+          },
+        })
+      );
+    };
 
     try {
       await withEnv(
@@ -387,21 +410,63 @@ test(
           assert.equal(mock.requests.length, 0, "loading /ar/deposit must not create a session");
 
           const arNotice = page.locator("[data-deposit-notice]");
-          await page.goto(`${app.url}/ar/deposit?payment=success`, { waitUntil: "load" });
-          await arNotice.waitFor({ state: "visible" });
-          const arSuccess = (await arNotice.textContent()).trim();
-          assert.match(arSuccess, /كريستال بيوتي سنتر/);
-          assert.match(arSuccess, /البريد الإلكتروني/);
-          assert.match(arSuccess, /فاتورة PDF/);
-          assert.ok(!/واتساب/.test(arSuccess), "Arabic success notice must be email-only");
-          assert.ok(!/[A-Za-z]{4,}/.test(arSuccess), `Arabic success notice must not contain English prose: ${arSuccess}`);
-          assert.ok(!/Mahva|Crystal Beauty Center/.test(arSuccess));
+          const arFlow = page.locator("[data-deposit-flow]");
+          const arSuccessCard = page.locator("[data-deposit-success]");
+          seedPaidBooking(paidReference);
 
-          await page.goto(`${app.url}/ar/deposit?payment=cancelled`, { waitUntil: "load" });
+          await page.goto(`${app.url}/ar/deposit?payment=success`, { waitUntil: "load" });
+          await arFlow.waitFor({ state: "visible" });
+          const arFallback = (await arFlow.innerText()).trim();
+          assert.match(arFallback, /تعذّر علينا تأكيد هذا الدفع/);
+          assert.ok(!(await arSuccessCard.isVisible()), "query without a verified reference must not show success");
+          assert.match(arFallback, /\+968 9667 8580/);
+          assert.ok(!/[A-Za-z]{4,}/.test(arFallback), "Arabic fallback must not contain English prose");
+          await page.waitForTimeout(150);
+          assert.equal(mock.requests.length, 0, "success return URL must not create a session");
+
+          await page.goto(`${app.url}/ar/deposit?payment=success&ref=${paidReference}`, { waitUntil: "load" });
+          await arSuccessCard.waitFor({ state: "visible" });
+          assert.equal(await page.locator("form").isVisible(), false, "verified success must replace the form");
+          const arSuccess = (await arSuccessCard.innerText()).trim();
+          for (const expected of [
+            "تم الدفع بنجاح",
+            "عائشة البلوشي",
+            "inv_ar_123",
+            paidReference,
+            "تحميل فاتورة PDF",
+            "شاركي الفاتورة عبر واتساب",
+            "راسلينا عبر واتساب",
+            "social.media@maryanagroup.com",
+            "لا يزال الموعد يحتاج إلى تأكيد منفصل.",
+          ]) {
+            assert.ok(arSuccess.includes(expected), `Arabic success card should include: ${expected}`);
+          }
+          assert.ok(!/Mahva|Crystal Beauty Center/.test(arSuccess));
+          assert.equal(
+            await arSuccessCard.locator('.omr-amount[aria-label="10 ريال عماني"]').count(),
+            1
+          );
+          assert.equal(
+            await arSuccessCard.locator("[data-success-invoice]").getAttribute("href"),
+            `/api/deposit-invoice?ref=${paidReference}`
+          );
+          const arShareHref = await arSuccessCard.locator("[data-success-whatsapp]").getAttribute("href");
+          assert.match(arShareHref, /^https:\/\/wa\.me\/96896678580\?text=/);
+          assert.ok(arShareHref.includes(encodeURIComponent(paidReference)));
+          await assertNoOverflow("1440px Arabic verified success");
+          await page.screenshot({
+            path: path.join(os.tmpdir(), "crystal-deposit-success-ar-1440.png"),
+            fullPage: true,
+          });
+          await page.waitForTimeout(150);
+          assert.equal(mock.requests.length, 0, "success return URL must not create a session");
+
+          await page.goto(`${app.url}/ar/deposit?payment=cancelled&ref=${paidReference}`, { waitUntil: "load" });
           await arNotice.waitFor({ state: "visible" });
           const arCancelled = (await arNotice.textContent()).trim();
           assert.match(arCancelled, /تم إلغاء الدفع/);
           assert.ok(!/[A-Za-z]{4,}/.test(arCancelled), `Arabic cancelled notice must not contain English prose: ${arCancelled}`);
+          assert.ok(await page.locator("form").isVisible(), "cancelled return must keep the form");
 
           /* Arabic pay button uses localized loading text and the same mocked checkout. */
           mock.setResponder(async () => ({
@@ -456,35 +521,56 @@ test(
           assert.equal(mock.requests[0].body.metadata.consent, "true");
           assert.ok(mock.requests[0].body.products[0].name.length < 40);
           assert.deepEqual(apiRequests, [`${app.url}/api/create-deposit?lang=ar`]);
+          const createdArabicReference = mock.requests[0].body.client_reference_id;
           assert.equal(
             mock.requests[0].body.success_url,
-            "https://crystalbeautycenter.com/ar/deposit?payment=success"
+            `https://crystalbeautycenter.com/ar/deposit?payment=success&ref=${createdArabicReference}`
           );
           assert.equal(
             mock.requests[0].body.cancel_url,
-            "https://crystalbeautycenter.com/ar/deposit?payment=cancelled"
+            `https://crystalbeautycenter.com/ar/deposit?payment=cancelled&ref=${createdArabicReference}`
           );
 
-          /* The mock return flow lands back on the Arabic deposit page with Arabic notices. */
+          /* The mock return flow checks the pending booking with Thawani, finalizes it
+             server-side and shows the Arabic success card; cancel keeps the form. */
+          mock.setSessionResponder(async (record) => ({
+            status: 200,
+            body: {
+              success: true,
+              code: 2005,
+              data: {
+                session_id: record.sessionId,
+                client_reference_id: createdArabicReference,
+                payment_status: "paid",
+                currency: "OMR",
+                total_amount: 10000,
+                invoice: "inv_ar_return_123",
+              },
+            },
+          }));
           const successReturn = new URL(mock.requests[0].body.success_url);
           const cancelReturn = new URL(mock.requests[0].body.cancel_url);
           assert.equal(successReturn.origin, "https://crystalbeautycenter.com");
           assert.equal(successReturn.pathname, "/ar/deposit");
-          assert.equal(successReturn.search, "?payment=success");
+          assert.equal(successReturn.searchParams.get("payment"), "success");
+          assert.equal(successReturn.searchParams.get("ref"), createdArabicReference);
           assert.equal(cancelReturn.pathname, "/ar/deposit");
-          assert.equal(cancelReturn.search, "?payment=cancelled");
+          assert.equal(cancelReturn.searchParams.get("payment"), "cancelled");
+          assert.equal(cancelReturn.searchParams.get("ref"), createdArabicReference);
+
           await page.goto(`${app.url}${successReturn.pathname}${successReturn.search}`, { waitUntil: "load" });
           assert.equal(new URL(page.url()).pathname, "/ar/deposit");
-          await page.locator("[data-deposit-notice]").waitFor({ state: "visible" });
-          const returnedNotice = (await page.locator("[data-deposit-notice]").textContent()).trim();
-          assert.match(returnedNotice, /كريستال بيوتي سنتر/);
-          assert.match(returnedNotice, /البريد الإلكتروني/);
-          assert.ok(!/واتساب/.test(returnedNotice), "returned notice must not mention WhatsApp updates");
-          assert.ok(!/[A-Za-z]{4,}/.test(returnedNotice));
+          await arSuccessCard.waitFor({ state: "visible" });
+          const returnedSuccess = (await arSuccessCard.innerText()).trim();
+          assert.match(returnedSuccess, /تم الدفع بنجاح/);
+          assert.ok(returnedSuccess.includes(createdArabicReference));
+          assert.ok(returnedSuccess.includes("inv_ar_return_123"));
           await page.goto(`${app.url}${cancelReturn.pathname}${cancelReturn.search}`, { waitUntil: "load" });
-          const returnedCancel = (await page.locator("[data-deposit-notice]").textContent()).trim();
+          await arNotice.waitFor({ state: "visible" });
+          const returnedCancel = (await arNotice.textContent()).trim();
           assert.match(returnedCancel, /تم إلغاء الدفع/);
           assert.ok(!/[A-Za-z]{4,}/.test(returnedCancel));
+          assert.ok(await page.locator("form").isVisible());
 
           /* Arabic 404 experience and English deposit still work. */
           await page.goto(`${app.url}/404`, { waitUntil: "load" });

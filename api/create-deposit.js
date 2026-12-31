@@ -90,6 +90,7 @@ function buildMetadata(reference, customer, language) {
 
 function buildSessionPayload(config, reference, customer, language) {
   const returnBase = `${config.siteUrl}${language === "ar" ? "/ar/deposit" : "/deposit"}`;
+  const referenceQuery = `ref=${encodeURIComponent(reference)}`;
   const productName = language === "ar" ? "عربون حجز ماهفا" : "Mahva Booking Deposit";
   return {
     client_reference_id: reference,
@@ -101,8 +102,8 @@ function buildSessionPayload(config, reference, customer, language) {
         unit_amount: DEPOSIT_AMOUNT_BAISA,
       },
     ],
-    success_url: `${returnBase}?payment=success`,
-    cancel_url: `${returnBase}?payment=cancelled`,
+    success_url: `${returnBase}?payment=success&${referenceQuery}`,
+    cancel_url: `${returnBase}?payment=cancelled&${referenceQuery}`,
     metadata: buildMetadata(reference, customer, language),
     expire_in_minutes: SESSION_EXPIRY_MINUTES,
   };
@@ -130,8 +131,6 @@ function createPendingBooking(reference, customer, language) {
     notifications: {
       emailSalon: { status: "pending", attempts: 0 },
       emailCustomer: { status: "pending", attempts: 0 },
-      whatsappSalon: { status: "pending", attempts: 0 },
-      whatsappCustomer: { status: "pending", attempts: 0 },
     },
   };
 }

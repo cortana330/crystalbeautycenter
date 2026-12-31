@@ -30,6 +30,28 @@ test(
     const mock = services.thawani;
     const app = await startAppServer();
     let browser = null;
+    const paidReference = "mahva-deposit-1767000000000-abcdef123456";
+    const seedPaidBooking = (reference, language = "en", customerName = "Aisha Al Balushi", thawaniInvoice = "inv_12345") => {
+      services.redis.store.set(
+        `deposit:booking:${reference}`,
+        JSON.stringify({
+          reference,
+          status: "paid",
+          sessionId: "sess_paid_browser_123",
+          language,
+          consent: true,
+          customer: { fullName: customerName, phone: "+96871500881", email: "aisha@example.com" },
+          createdAt: "2026-12-31T08:00:00.000Z",
+          updatedAt: "2026-12-31T08:12:34.000Z",
+          paidAt: "2026-12-31T08:12:34.000Z",
+          thawaniInvoice,
+          notifications: {
+            emailSalon: { status: "sent", attempts: 1 },
+            emailCustomer: { status: "sent", attempts: 1 },
+          },
+        })
+      );
+    };
 
     try {
       await withEnv(
@@ -185,28 +207,72 @@ test(
             fullPage: true,
           });
 
-          /* 2. Return URLs are neutral: never treat them as payment proof. */
+          /* 2. Return URLs are never payment proof; success renders only after server verification. */
           const notice = page.locator("[data-deposit-notice]");
+          const flow = page.locator("[data-deposit-flow]");
+          const success = page.locator("[data-deposit-success]");
+          seedPaidBooking(paidReference);
+
           await page.goto(`${app.url}/deposit?payment=success`, { waitUntil: "load" });
-          await notice.waitFor({ state: "visible" });
-          const successText = (await notice.textContent()).trim();
-          assert.match(successText, /payment and booking updates/i);
-          assert.match(successText, /PDF invoice/i);
-          assert.match(successText, /email address/i);
-          assert.match(successText, /Receiving the deposit does not confirm an appointment/i);
-          assert.ok(!/WhatsApp|واتساب/i.test(successText), `success notice must be email-only: ${successText}`);
-          assert.ok(
-            !/successful|payment (?:was |has been )?(?:received|confirmed|verified)/i.test(successText),
-            `success return notice must not claim payment is verified: ${successText}`
-          );
+          await flow.waitFor({ state: "visible" });
+          const fallbackText = (await flow.innerText()).trim();
+          assert.match(fallbackText, /We couldn't confirm this payment/i);
+          assert.ok(!(await success.isVisible()), "query without a verified reference must not show success");
+          assert.match(fallbackText, /\+968 9667 8580/);
+          assert.ok(!fallbackText.includes("Payment Successful"));
           await page.waitForTimeout(150);
           assert.equal(mock.requests.length, 0, "success return URL must not create a session");
 
-          await page.goto(`${app.url}/deposit?payment=cancelled`, { waitUntil: "load" });
+          await page.goto(`${app.url}/deposit?payment=success&ref=${paidReference}`, { waitUntil: "load" });
+          await success.waitFor({ state: "visible" });
+          assert.equal(await page.locator("form").isVisible(), false, "verified success must replace the form");
+          assert.equal(await page.locator(".deposit-hero").isVisible(), false);
+          const successText = (await success.innerText()).trim();
+          for (const expected of [
+            "Payment Successful",
+            "Aisha Al Balushi",
+            "31 December 2026, 12:12",
+            "inv_12345",
+            paidReference,
+            "Download PDF invoice",
+            "Share invoice on WhatsApp",
+            "Message on WhatsApp",
+            "social.media@maryanagroup.com",
+            "Your appointment is still confirmed separately.",
+          ]) {
+            assert.ok(successText.includes(expected), `success screen should include: ${expected}`);
+          }
+          assert.equal(await success.locator('.omr-amount[aria-label="10 Omani Rials"]').count(), 1);
+          assert.match(await success.locator("h2").first().textContent(), /Payment Successful/);
+          assert.equal(
+            await success.locator("[data-success-invoice]").getAttribute("href"),
+            `/api/deposit-invoice?ref=${paidReference}`
+          );
+          const shareHref = await success.locator("[data-success-whatsapp]").getAttribute("href");
+          assert.match(shareHref, /^https:\/\/wa\.me\/96896678580\?text=/);
+          assert.ok(shareHref.includes(encodeURIComponent(paidReference)));
+          await assertNoHorizontalOverflow("1440px verified success");
+          await page.screenshot({
+            path: path.join(os.tmpdir(), "crystal-deposit-success-1440.png"),
+            fullPage: true,
+          });
+          await page.waitForTimeout(150);
+          assert.equal(mock.requests.length, 0, "success return URL must not create a session");
+
+          // sessionStorage reference fallback when the return URL has no ref.
+          await page.evaluate((reference) => {
+            sessionStorage.setItem("crystalDepositReference", reference);
+          }, paidReference);
+          await page.goto(`${app.url}/deposit?payment=success`, { waitUntil: "load" });
+          await success.waitFor({ state: "visible" });
+          assert.match(await success.innerText(), /Payment Successful/);
+
+          await page.goto(`${app.url}/deposit?payment=cancelled&ref=${paidReference}`, { waitUntil: "load" });
           await notice.waitFor({ state: "visible" });
           const cancelledText = (await notice.textContent()).trim();
           assert.match(cancelledText, /payment was cancelled/i);
           assert.ok(!/confirmed/i.test(cancelledText));
+          assert.ok(await page.locator("form").isVisible(), "cancelled return must keep the form");
           await page.waitForTimeout(150);
           assert.equal(mock.requests.length, 0, "cancelled return URL must not create a session");
 
@@ -305,8 +371,15 @@ test(
             { name: "Mahva Booking Deposit", quantity: 1, unit_amount: 10000 },
           ]);
           assert.match(upstream.body.client_reference_id, /^mahva-deposit-/);
-          assert.equal(upstream.body.success_url, "https://crystalbeautycenter.com/deposit?payment=success");
-          assert.equal(upstream.body.cancel_url, "https://crystalbeautycenter.com/deposit?payment=cancelled");
+          const createdReference = upstream.body.client_reference_id;
+          assert.equal(
+            upstream.body.success_url,
+            `https://crystalbeautycenter.com/deposit?payment=success&ref=${createdReference}`
+          );
+          assert.equal(
+            upstream.body.cancel_url,
+            `https://crystalbeautycenter.com/deposit?payment=cancelled&ref=${createdReference}`
+          );
           assert.equal(upstream.body.metadata.customer_name, "Aisha Al Balushi");
           assert.equal(upstream.body.metadata.customer_phone, "+96871500881");
           assert.equal(upstream.body.metadata.customer_email, "aisha@example.com");

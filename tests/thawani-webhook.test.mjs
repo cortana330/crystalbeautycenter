@@ -7,13 +7,10 @@ import {
   TEST_SECRET,
   TEST_UPSTASH_TOKEN,
   TEST_WEBHOOK_SECRET,
-  TEST_WHATSAPP_PHONE_ID,
-  TEST_WHATSAPP_TOKEN,
   invokeHandler,
   signThawaniWebhook,
   startDepositServices,
   startMockResend,
-  startMockWhatsApp,
   withEnv,
 } from "./helpers.mjs";
 
@@ -34,30 +31,22 @@ function validForm(overrides = {}) {
 async function startServices() {
   const services = await startDepositServices();
   const resend = await startMockResend();
-  const whatsapp = await startMockWhatsApp();
   return {
     thawani: services.thawani,
     redis: services.redis,
     resend,
-    whatsapp,
     env(overrides = {}) {
       return services.env({
         THAWANI_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
         RESEND_API_KEY: TEST_RESEND_KEY,
         BOOKING_FROM_EMAIL: "Bookings <bookings@example.test>",
-        BOOKING_NOTIFY_EMAIL: "salon@example.test",
+        BOOKING_NOTIFY_EMAIL: "social.media@maryanagroup.com",
         RESEND_API_BASE: resend.url,
-        WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
-        WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
-        WHATSAPP_API_VERSION: undefined,
-        WHATSAPP_SALON_NUMBER: undefined,
-        WHATSAPP_API_BASE: whatsapp.url,
-        WHATSAPP_NOTIFICATIONS_ENABLED: undefined,
         ...overrides,
       });
     },
     async close() {
-      await Promise.all([services.close(), resend.close(), whatsapp.close()]);
+      await Promise.all([services.close(), resend.close()]);
     },
   };
 }
@@ -198,7 +187,6 @@ test("webhook rejects invalid signatures, missing config and malformed payloads 
 
     assert.equal(services.thawani.sessionRequests.length, 0);
     assert.equal(services.resend.requests.length, 0);
-    assert.equal(services.whatsapp.requests.length, 0);
   } finally {
     await services.close();
   }
@@ -244,7 +232,6 @@ test("webhook ignores unknown sessions with 200 without calling Thawani or sendi
     assert.ok(!result.text.includes(TEST_UPSTASH_TOKEN));
     assert.equal(services.thawani.sessionRequests.length, 0);
     assert.equal(services.resend.requests.length, 0);
-    assert.equal(services.whatsapp.requests.length, 0);
   } finally {
     await services.close();
   }
@@ -290,7 +277,6 @@ test("webhook refuses unpaid or mismatched sessions and leaves the booking pendi
       assert.equal(stored.status, "pending", testCase.name);
       assert.equal(stored.paidAt, null, testCase.name);
       assert.equal(services.resend.requests.length, 0, `no email for unpaid ${testCase.name}`);
-      assert.equal(services.whatsapp.requests.length, 0, `no WhatsApp for unpaid ${testCase.name}`);
     }
 
     // Upstream failures are non-2xx and do not mark paid.
@@ -329,19 +315,17 @@ test("webhook refuses unpaid or mismatched sessions and leaves the booking pendi
     );
 
     assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 0, "WhatsApp is disabled by default");
     const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
     assert.equal(stored.status, "paid");
-    assert.equal(stored.notifications.whatsappSalon.status, "skipped");
-    assert.equal(stored.notifications.whatsappSalon.skippedReason, "whatsapp_disabled");
-    assert.equal(stored.notifications.whatsappCustomer.status, "skipped");
-    assert.equal(stored.notifications.whatsappCustomer.skippedReason, "whatsapp_disabled");
+    assert.equal(stored.notifications.emailSalon.status, "sent");
+    assert.equal(stored.notifications.emailCustomer.status, "sent");
+    assert.deepEqual(Object.keys(stored.notifications).sort(), ["emailCustomer", "emailSalon"]);
   } finally {
     await services.close();
   }
 });
 
-test("webhook confirms a paid booking, emails both invoices with WhatsApp skipped by default, and is idempotent on duplicates", async () => {
+test("webhook confirms a paid booking, emails both PDF invoices, and is idempotent on duplicates", async () => {
   const services = await startServices();
   try {
     const booking = await seedBooking(services);
@@ -352,7 +336,6 @@ test("webhook confirms a paid booking, emails both invoices with WhatsApp skippe
     assert.equal(first.status, 200);
     assert.deepEqual(first.json, { received: true });
     assert.ok(!first.text.includes(TEST_SECRET));
-    assert.ok(!first.text.includes(TEST_WHATSAPP_TOKEN));
     assert.ok(!first.text.includes(TEST_RESEND_KEY));
     assert.ok(!first.text.includes("aisha@example.com"));
     assert.ok(!first.text.includes("71500881"));
@@ -367,24 +350,17 @@ test("webhook confirms a paid booking, emails both invoices with WhatsApp skippe
     assert.equal(stored.status, "paid");
     assert.equal(stored.thawaniInvoice, "inv_12345");
     assert.ok(stored.paidAt);
+    assert.deepEqual(Object.keys(stored.notifications).sort(), ["emailCustomer", "emailSalon"]);
     for (const channel of ["emailSalon", "emailCustomer"]) {
       assert.equal(stored.notifications[channel].status, "sent", channel);
       assert.equal(stored.notifications[channel].attempts, 1, channel);
       assert.ok(stored.notifications[channel].sentAt, channel);
       assert.equal(stored.notifications[channel].lastError, undefined, channel);
     }
-    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
-      assert.equal(stored.notifications[channel].status, "skipped", channel);
-      assert.equal(stored.notifications[channel].skippedReason, "whatsapp_disabled", channel);
-      assert.equal(stored.notifications[channel].attempts, 0, channel);
-      assert.ok(stored.notifications[channel].skippedAt, channel);
-      assert.equal(stored.notifications[channel].sentAt, undefined, channel);
-      assert.equal(stored.notifications[channel].lastError, undefined, channel);
-    }
 
     assert.equal(services.resend.requests.length, 2);
     const [salonEmail, customerEmail] = services.resend.requests;
-    assert.deepEqual(salonEmail.body.to, ["salon@example.test"]);
+    assert.deepEqual(salonEmail.body.to, ["social.media@maryanagroup.com"]);
     assert.equal(salonEmail.headers["idempotency-key"], `deposit-email-salon/${booking.reference}`);
     assert.match(salonEmail.body.subject, /appointment NOT confirmed/);
     assertInvoiceAttachment(salonEmail, booking.reference);
@@ -398,88 +374,74 @@ test("webhook confirms a paid booking, emails both invoices with WhatsApp skippe
     );
     assert.ok(!/NOT confirmed yet/i.test(customerEmail.body.text));
     assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(customerEmail.body.text));
-    assert.ok(!/NOT confirmed yet/i.test(customerEmail.body.html));
 
-    assert.equal(services.whatsapp.requests.length, 0, "Meta must not be called while disabled");
-
-    // Duplicate delivery: no channel is resent and skipped remains skipped.
+    // Duplicate delivery: no channel is resent.
     const duplicate = await sendWebhook(services, raw);
     assert.equal(duplicate.status, 200);
     assert.deepEqual(duplicate.json, { received: true });
     assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 0);
     const afterDuplicate = services.redis.getJson(`deposit:booking:${booking.reference}`);
     for (const channel of ["emailSalon", "emailCustomer"]) {
       assert.equal(afterDuplicate.notifications[channel].attempts, 1, channel);
-    }
-    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
-      assert.equal(afterDuplicate.notifications[channel].status, "skipped", channel);
-      assert.equal(afterDuplicate.notifications[channel].skippedReason, "whatsapp_disabled", channel);
-      assert.equal(afterDuplicate.notifications[channel].attempts, 0, channel);
+      assert.equal(afterDuplicate.notifications[channel].status, "sent", channel);
     }
   } finally {
     await services.close();
   }
 });
 
-test("webhook retries only failed channels and never resends successful ones", async () => {
+test("webhook tolerates older booking records that still contain whatsapp notification flags", async () => {
+  const services = await startServices();
+  try {
+    const booking = await seedBooking(services);
+    const key = `deposit:booking:${booking.reference}`;
+    const legacy = services.redis.getJson(key);
+    legacy.notifications.whatsappSalon = { status: "pending", attempts: 0 };
+    legacy.notifications.whatsappCustomer = { status: "failed", attempts: 3, lastError: "legacy_error" };
+    services.redis.store.set(key, JSON.stringify(legacy));
+
+    usePaidSession(services, booking);
+    const result = await sendWebhook(services, eventBody(booking.sessionId));
+    assert.equal(result.status, 200);
+    const stored = services.redis.getJson(key);
+    assert.equal(stored.status, "paid");
+    assert.equal(stored.notifications.emailSalon.status, "sent");
+    assert.equal(stored.notifications.emailCustomer.status, "sent");
+    // Legacy flags are ignored and left untouched; no messaging API is called.
+    assert.deepEqual(stored.notifications.whatsappSalon, { status: "pending", attempts: 0 });
+    assert.deepEqual(stored.notifications.whatsappCustomer, {
+      status: "failed",
+      attempts: 3,
+      lastError: "legacy_error",
+    });
+    assert.equal(services.resend.requests.length, 2);
+  } finally {
+    await services.close();
+  }
+});
+
+test("webhook retries only failed email channels and never resends successful ones", async () => {
   const services = await startServices();
   try {
     const booking = await seedBooking(services, { language: "ar" });
     usePaidSession(services, booking);
 
     let failCustomerEmail = true;
-    let failSalonWhatsApp = true;
     services.resend.setResponder(async (record) => {
       if (failCustomerEmail && record.body.to[0] === "aisha@example.com") {
         return { status: 500, body: { message: "mock resend failure" } };
       }
       return { status: 200, body: { id: "email_ok" } };
     });
-    services.whatsapp.setResponder(async (record) => {
-      if (
-        failSalonWhatsApp &&
-        record.body.to === "96870000000" &&
-        record.body.template.name === "deposit_salon"
-      ) {
-        return {
-          status: 400,
-          body: {
-            error: {
-              code: 10,
-              error_subcode: 2593181,
-              message: `mock meta failure ${TEST_WHATSAPP_TOKEN}`,
-              error_data: {
-                details: `Blocked aisha@example.com +96871500881 Aisha Al Balushi ${TEST_WHATSAPP_TOKEN}`,
-              },
-            },
-          },
-        };
-      }
-      return { status: 200, body: { messages: [{ id: "wamid.ok" }] } };
-    });
 
     const raw = eventBody(booking.sessionId);
-    const retryEnv = {
-      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
-      WHATSAPP_SALON_NUMBER: "+968 7000 0000",
-    };
-    const first = await sendWebhook(services, raw, { envOverrides: retryEnv });
+    const first = await sendWebhook(services, raw);
     assert.equal(first.status, 502);
     assert.match(first.json.error, /incomplete/i);
     assert.ok(!first.text.includes("aisha@example.com"));
-    assert.ok(!first.text.includes(TEST_WHATSAPP_TOKEN));
     assert.ok(!first.text.includes(TEST_RESEND_KEY));
 
-    // Every channel was attempted once: Meta failures did not stop email and
-    // the customer email failure did not stop later channels.
     assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 2);
-    assert.deepEqual(
-      services.whatsapp.requests.map((request) => request.body.template.name),
-      ["deposit_salon", "deposit_customer"]
-    );
-
     const afterFirst = services.redis.getJson(`deposit:booking:${booking.reference}`);
     assert.equal(afterFirst.status, "paid");
     assert.equal(afterFirst.notifications.emailSalon.status, "sent");
@@ -487,56 +449,31 @@ test("webhook retries only failed channels and never resends successful ones", a
     assert.equal(afterFirst.notifications.emailCustomer.status, "failed");
     assert.equal(afterFirst.notifications.emailCustomer.attempts, 1);
     assert.equal(afterFirst.notifications.emailCustomer.lastError, "email_http_500");
-    assert.equal(afterFirst.notifications.whatsappSalon.status, "failed");
-    assert.equal(afterFirst.notifications.whatsappSalon.attempts, 1);
-    assert.match(
-      afterFirst.notifications.whatsappSalon.lastError,
-      /^whatsapp_http_400_code10_subcode2593181_blocked$/
-    );
-    for (const secret of [
-      TEST_WHATSAPP_TOKEN,
-      "aisha@example.com",
-      "+96871500881",
-      "Aisha Al Balushi",
-    ]) {
-      assert.ok(
-        !afterFirst.notifications.whatsappSalon.lastError.includes(secret),
-        "stored WhatsApp error must not contain secrets or customer PII"
-      );
-      assert.ok(!first.text.includes(secret), "webhook response must not contain secrets or PII");
-    }
-    assert.equal(afterFirst.notifications.whatsappCustomer.status, "sent");
-    assert.equal(afterFirst.notifications.whatsappCustomer.attempts, 1);
+    assert.ok(!first.text.includes("aisha@example.com"));
+    assert.ok(!first.text.includes("+96871500881"));
+    assert.ok(!first.text.includes("Aisha Al Balushi"));
 
-    // Retry succeeds; only failed channels are attempted again.
+    // Retry succeeds; only the failed email channel is attempted again.
     failCustomerEmail = false;
-    failSalonWhatsApp = false;
-    const second = await sendWebhook(services, raw, { envOverrides: retryEnv });
+    const second = await sendWebhook(services, raw);
     assert.equal(second.status, 200);
     assert.deepEqual(second.json, { received: true });
 
     assert.equal(services.resend.requests.length, 3);
     assert.deepEqual(
       services.resend.requests.map((request) => request.body.to[0]),
-      ["salon@example.test", "aisha@example.com", "aisha@example.com"]
+      ["social.media@maryanagroup.com", "aisha@example.com", "aisha@example.com"]
     );
     // Every email attempt, including the retry, still carries the PDF invoice.
     assertInvoiceAttachment(services.resend.requests[0], booking.reference);
     assertInvoiceAttachment(services.resend.requests[2], booking.reference);
-    // Retried email reuses the same idempotency key.
+    // Retried email reuses the same idempotency key and keeps the Arabic copy.
     assert.equal(
       services.resend.requests[2].headers["idempotency-key"],
       `deposit-email-customer/${booking.reference}`
     );
-    // Customer email was already failed, so the second send is Arabic.
     assert.match(services.resend.requests[2].body.subject, /تم استلام عربون 10 ريال عماني/);
     assert.ok(!/غير مؤكد/.test(services.resend.requests[2].body.text));
-
-    assert.equal(services.whatsapp.requests.length, 3);
-    assert.deepEqual(
-      services.whatsapp.requests.map((request) => `${request.body.template.name}:${request.body.template.language.code}`),
-      ["deposit_salon:en_US", "deposit_customer:ar", "deposit_salon:en_US"]
-    );
 
     const afterSecond = services.redis.getJson(`deposit:booking:${booking.reference}`);
     assert.equal(afterSecond.notifications.emailSalon.status, "sent");
@@ -544,23 +481,17 @@ test("webhook retries only failed channels and never resends successful ones", a
     assert.equal(afterSecond.notifications.emailCustomer.status, "sent");
     assert.equal(afterSecond.notifications.emailCustomer.attempts, 2);
     assert.equal(afterSecond.notifications.emailCustomer.lastError, undefined);
-    assert.equal(afterSecond.notifications.whatsappSalon.status, "sent");
-    assert.equal(afterSecond.notifications.whatsappSalon.attempts, 2);
-    assert.equal(afterSecond.notifications.whatsappSalon.lastError, undefined);
-    assert.equal(afterSecond.notifications.whatsappCustomer.status, "sent");
-    assert.equal(afterSecond.notifications.whatsappCustomer.attempts, 1);
 
     // Third delivery is a no-op success.
-    const third = await sendWebhook(services, raw, { envOverrides: retryEnv });
+    const third = await sendWebhook(services, raw);
     assert.equal(third.status, 200);
     assert.equal(services.resend.requests.length, 3);
-    assert.equal(services.whatsapp.requests.length, 3);
   } finally {
     await services.close();
   }
 });
 
-test("webhook returns non-2xx when notification providers are not configured and retries once available", async () => {
+test("webhook returns non-2xx when email is not configured and retries once available", async () => {
   const services = await startServices();
   try {
     const booking = await seedBooking(services);
@@ -569,9 +500,6 @@ test("webhook returns non-2xx when notification providers are not configured and
       RESEND_API_KEY: undefined,
       BOOKING_FROM_EMAIL: undefined,
       BOOKING_NOTIFY_EMAIL: undefined,
-      WHATSAPP_PHONE_NUMBER_ID: undefined,
-      WHATSAPP_ACCESS_TOKEN: undefined,
-      WHATSAPP_SALON_NUMBER: "+968 7000 0000",
     };
 
     const first = await sendWebhook(services, eventBody(booking.sessionId), {
@@ -584,131 +512,13 @@ test("webhook returns non-2xx when notification providers are not configured and
       assert.equal(stored.notifications[channel].status, "failed", channel);
       assert.equal(stored.notifications[channel].lastError, "email_not_configured", channel);
     }
-    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
-      assert.equal(stored.notifications[channel].status, "skipped", channel);
-      assert.equal(stored.notifications[channel].skippedReason, "whatsapp_disabled", channel);
-      assert.equal(stored.notifications[channel].attempts, 0, channel);
-    }
     assert.equal(services.resend.requests.length, 0);
-    assert.equal(services.whatsapp.requests.length, 0);
 
-    const retry = await sendWebhook(services, eventBody(booking.sessionId), {
-      envOverrides: { WHATSAPP_SALON_NUMBER: "+968 7000 0000" },
-    });
+    const retry = await sendWebhook(services, eventBody(booking.sessionId));
     assert.equal(retry.status, 200);
     assert.equal(services.resend.requests.length, 2);
     assertInvoiceAttachment(services.resend.requests[0], booking.reference);
     assertInvoiceAttachment(services.resend.requests[1], booking.reference);
-    assert.equal(services.whatsapp.requests.length, 0);
-  } finally {
-    await services.close();
-  }
-});
-
-test("webhook fails WhatsApp channels only when explicitly enabled and credentials are missing", async () => {
-  const services = await startServices();
-  try {
-    const booking = await seedBooking(services);
-    usePaidSession(services, booking);
-    const raw = eventBody(booking.sessionId);
-    const missingWhatsApp = {
-      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
-      WHATSAPP_PHONE_NUMBER_ID: undefined,
-      WHATSAPP_ACCESS_TOKEN: undefined,
-      WHATSAPP_SALON_NUMBER: "+968 7000 0000",
-    };
-
-    const first = await sendWebhook(services, raw, { envOverrides: missingWhatsApp });
-    assert.equal(first.status, 502);
-    const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
-    assert.equal(stored.notifications.emailSalon.status, "sent");
-    assert.equal(stored.notifications.emailCustomer.status, "sent");
-    assert.equal(stored.notifications.whatsappSalon.status, "failed");
-    assert.equal(stored.notifications.whatsappSalon.lastError, "whatsapp_not_configured");
-    assert.equal(stored.notifications.whatsappCustomer.status, "failed");
-    assert.equal(stored.notifications.whatsappCustomer.lastError, "whatsapp_not_configured");
-    assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 0);
-
-    const retry = await sendWebhook(services, raw, {
-      envOverrides: {
-        WHATSAPP_NOTIFICATIONS_ENABLED: "true",
-        WHATSAPP_SALON_NUMBER: "+968 7000 0000",
-      },
-    });
-    assert.equal(retry.status, 200);
-    assert.equal(services.resend.requests.length, 2, "already-sent emails are not resent");
-    assert.equal(services.whatsapp.requests.length, 2);
-    const afterRetry = services.redis.getJson(`deposit:booking:${booking.reference}`);
-    assert.equal(afterRetry.notifications.whatsappSalon.status, "sent");
-    assert.equal(afterRetry.notifications.whatsappSalon.attempts, 2);
-    assert.equal(afterRetry.notifications.whatsappCustomer.status, "sent");
-    assert.equal(afterRetry.notifications.whatsappCustomer.attempts, 2);
-  } finally {
-    await services.close();
-  }
-});
-
-test("webhook skips salon WhatsApp when WHATSAPP_SALON_NUMBER is unset and keeps email salon alert", async () => {
-  const services = await startServices();
-  try {
-    const booking = await seedBooking(services);
-    usePaidSession(services, booking);
-    const raw = eventBody(booking.sessionId);
-
-    const result = await sendWebhook(services, raw, {
-      envOverrides: { WHATSAPP_NOTIFICATIONS_ENABLED: "true" },
-    });
-    assert.equal(result.status, 200);
-    assert.deepEqual(result.json, { received: true });
-    assert.equal(services.resend.requests.length, 2, "salon and customer emails both sent");
-    assert.equal(services.resend.requests[0].body.to[0], "salon@example.test");
-    assert.match(services.resend.requests[0].body.subject, /appointment NOT confirmed/);
-    assert.equal(services.whatsapp.requests.length, 1, "only customer WhatsApp sent");
-    assert.equal(services.whatsapp.requests[0].body.template.name, "deposit_customer");
-
-    const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
-    assert.equal(stored.notifications.emailSalon.status, "sent");
-    assert.equal(stored.notifications.whatsappSalon.status, "skipped");
-    assert.equal(stored.notifications.whatsappSalon.skippedReason, "salon_whatsapp_skipped");
-    assert.equal(stored.notifications.whatsappSalon.attempts, 0);
-    assert.equal(stored.notifications.whatsappSalon.lastError, undefined);
-
-    // A retry does not attempt the skipped self-send and does not resend others.
-    const duplicate = await sendWebhook(services, raw, {
-      envOverrides: { WHATSAPP_NOTIFICATIONS_ENABLED: "true" },
-    });
-    assert.equal(duplicate.status, 200);
-    assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 1);
-  } finally {
-    await services.close();
-  }
-});
-
-test("webhook skips salon WhatsApp when WHATSAPP_SALON_NUMBER equals the sender number", async () => {
-  const services = await startServices();
-  try {
-    const booking = await seedBooking(services);
-    usePaidSession(services, booking);
-    const raw = eventBody(booking.sessionId);
-    const sameSenderEnv = {
-      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
-      WHATSAPP_SALON_NUMBER: "+968 7150 0881",
-    };
-
-    const result = await sendWebhook(services, raw, { envOverrides: sameSenderEnv });
-    assert.equal(result.status, 200);
-    assert.deepEqual(result.json, { received: true });
-    assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 1);
-    assert.equal(services.whatsapp.requests[0].body.template.name, "deposit_customer");
-
-    const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
-    assert.equal(stored.notifications.emailSalon.status, "sent");
-    assert.equal(stored.notifications.whatsappSalon.status, "skipped");
-    assert.equal(stored.notifications.whatsappSalon.skippedReason, "salon_whatsapp_skipped");
-    assert.equal(stored.notifications.whatsappSalon.attempts, 0);
   } finally {
     await services.close();
   }

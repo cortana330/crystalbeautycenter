@@ -76,6 +76,64 @@
 
         <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
 
+        <section class="deposit-success" data-deposit-success hidden aria-labelledby="deposit-success-title">
+          <div class="deposit-success__badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" focusable="false">
+              <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p class="deposit-success__eyebrow">تم تأكيد الدفع</p>
+          <h2 class="deposit-success__title" id="deposit-success-title">تم الدفع بنجاح</h2>
+          <p class="deposit-success__lede">تم استلام عربون الحجز المقدم. شكراً لكِ.</p>
+          <div class="deposit-success__amount">
+            <span class="deposit-success__amount-label">المبلغ المدفوع</span>
+            <span class="omr-amount" role="img" aria-label="10 ريال عماني"><svg class="omr-symbol" viewBox="0 0 922.01 479.53" aria-hidden="true" focusable="false"><use href="#omr-symbol"></use></svg><span class="omr-amount__num" aria-hidden="true">10</span></span>
+          </div>
+          <dl class="deposit-success__details">
+            <div class="deposit-success__row">
+              <dt>اسم العميل</dt>
+              <dd data-success-name dir="auto">—</dd>
+            </div>
+            <div class="deposit-success__row">
+              <dt>تاريخ ووقت الدفع (آسيا/مسقط)</dt>
+              <dd data-success-date dir="auto">—</dd>
+            </div>
+            <div class="deposit-success__row" data-success-thawani-row>
+              <dt>رقم مرجع ثواني باي</dt>
+              <dd data-success-thawani dir="ltr">—</dd>
+            </div>
+            <div class="deposit-success__row">
+              <dt>رقم مرجع الحجز</dt>
+              <dd data-success-reference dir="ltr">—</dd>
+            </div>
+          </dl>
+          <div class="deposit-success__share">
+            <h3>شاركي تأكيد الدفع</h3>
+            <p>شاركي فاتورة PDF أو لقطة شاشة من هذه الصفحة مع كريستال بيوتي سنتر عبر واتساب على <span dir="ltr">+968 9667 8580</span>.</p>
+            <div class="deposit-success__actions">
+              <button type="button" class="btn btn--navy deposit-success__share-btn" data-success-share>شاركي الفاتورة عبر واتساب</button>
+              <a class="btn btn--ghost" data-success-whatsapp href="https://wa.me/96896678580?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%83%D8%B1%D9%8A%D8%B3%D8%AA%D8%A7%D9%84%20%D8%A8%D9%8A%D9%88%D8%AA%D9%8A%20%D8%B3%D9%86%D8%AA%D8%B1%D8%8C%20%D8%AF%D9%81%D8%B9%D8%AA%20%D8%B9%D8%B1%D8%A8%D9%88%D9%86%20%D8%A7%D9%84%D8%AD%D8%AC%D8%B2%20%D8%A7%D9%84%D8%A8%D8%A7%D9%84%D8%BA%2010%20%D8%B1%D9%8A%D8%A7%D9%84%20%D8%B9%D9%85%D8%A7%D9%86%D9%8A.%20%D9%8A%D8%B1%D8%AC%D9%89%20%D8%A7%D9%84%D8%A7%D8%B7%D9%84%D8%A7%D8%B9%20%D8%B9%D9%84%D9%89%20%D8%AA%D8%A3%D9%83%D9%8A%D8%AF%20%D8%A7%D9%84%D8%AF%D9%81%D8%B9." target="_blank" rel="noopener">راسلينا عبر واتساب</a>
+              <a class="btn btn--ghost" data-success-invoice href="/api/deposit-invoice" download>تحميل فاتورة PDF</a>
+            </div>
+            <p class="deposit-success__share-status" data-success-share-status role="status" aria-live="polite"></p>
+          </div>
+          <div class="deposit-success__note">
+            <p><strong>لا يزال الموعد يحتاج إلى تأكيد منفصل.</strong> دفع العربون لا يؤكد الموعد؛ ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي بعد التحقق من الدفع.</p>
+            <p>تُرسل رسالة بريد إلكتروني تحتوي على فاتورة PDF في الوقت نفسه إليك وإلى <a href="mailto:social.media@maryanagroup.com">social.media@maryanagroup.com</a>.</p>
+          </div>
+        </section>
+
+        <section class="deposit-flow" data-deposit-flow hidden aria-live="polite">
+          <div class="deposit-flow__spinner" data-flow-spinner aria-hidden="true"></div>
+          <h2 class="deposit-flow__title" data-flow-title>جارٍ تأكيد الدفع…</h2>
+          <p class="deposit-flow__text" data-flow-text>يرجى الانتظار بينما نتحقق من دفعتك لدى ثواني باي. عادةً لا يستغرق ذلك سوى ثوانٍ.</p>
+          <div class="deposit-flow__actions" data-flow-actions hidden>
+            <button type="button" class="btn btn--navy" data-flow-retry>التحقق من الحالة مرة أخرى</button>
+            <a class="btn btn--ghost" data-flow-whatsapp href="https://wa.me/96896678580?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%83%D8%B1%D9%8A%D8%B3%D8%AA%D8%A7%D9%84%20%D8%A8%D9%8A%D9%88%D8%AA%D9%8A%20%D8%B3%D9%86%D8%AA%D8%B1%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D8%A5%D9%84%D9%89%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%84%D8%AA%D8%A3%D9%83%D9%8A%D8%AF%20%D8%AF%D9%81%D8%B9%D8%A9%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%88%D9%86." target="_blank" rel="noopener">راسلينا عبر واتساب</a>
+            <a class="btn btn--ghost" data-flow-restart href="/ar/deposit" hidden>العودة إلى صفحة العربون</a>
+          </div>
+        </section>
+
         <form class="deposit-form" data-deposit-form novalidate>
           <div class="deposit-form__grid">
             <div class="deposit-field">

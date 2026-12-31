@@ -129,7 +129,8 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   ]) {
     assert.ok(!en.includes(removed) && !ar.includes(removed), `deposit pages must not promise: ${removed}`);
   }
-  assert.ok(!/payment (?:was |has been )?(?:received|confirmed|verified)/i.test(en));
+  assert.ok(!en.includes("Thank you. If you completed the"));
+  assert.ok(!en.includes("payment and booking updates to your WhatsApp"));
   assert.ok(!en.includes("Mahva verifies"));
   assert.ok(!ar.includes("Mahva"));
   assert.ok(!ar.includes("Crystal Beauty Center"));
@@ -151,6 +152,124 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   assert.ok(!enHome.includes('href="/deposit"'));
   assert.ok(!arHome.includes('href="/ar/deposit"'));
   assert.ok(!sitemap.includes("/deposit"));
+});
+
+test("deposit pages: localized server-verified success screen, share actions and email recipient copy", () => {
+  const en = read("deposit.html");
+  const ar = read("ar/deposit.html");
+  const js = read("assets/js/deposit.js");
+
+  for (const [label, html] of [
+    ["EN", en],
+    ["AR", ar],
+  ]) {
+    assert.ok(html.includes('data-deposit-success hidden'), `${label} success screen must be hidden until verified`);
+    assert.ok(html.includes('data-deposit-flow hidden'), `${label} confirming state must be hidden until return`);
+    for (const hook of [
+      'data-success-name',
+      'data-success-date',
+      'data-success-thawani-row',
+      'data-success-thawani',
+      'data-success-reference',
+      'data-success-share',
+      'data-success-whatsapp',
+      'data-success-invoice',
+      'data-success-share-status',
+      'data-flow-retry',
+      'data-flow-whatsapp',
+      'data-flow-restart',
+    ]) {
+      assert.ok(html.includes(hook), `${label} success/flow UI should include ${hook}`);
+    }
+    assert.ok(html.includes('id="deposit-success-title"'), `${label} success title should be labelled`);
+    assert.ok(html.includes('class="deposit-success__badge"'), `${label} should show a large checkmark badge`);
+    assert.ok(html.includes("social.media@maryanagroup.com"), `${label} should name the salon notification inbox`);
+    assert.ok(html.includes('mailto:social.media@maryanagroup.com'), `${label} should link the notification inbox`);
+    assert.ok(html.includes("/api/deposit-invoice"), `${label} should link the PDF invoice endpoint`);
+    assert.ok(html.includes("wa.me/96896678580?text="), `${label} should include prefilled manual WhatsApp links`);
+    assert.ok(html.includes("+968 9667 8580"), `${label} should show the manual WhatsApp number`);
+    assert.ok(html.includes("#omr-symbol"), `${label} should use the official OMR SVG symbol`);
+  }
+
+  // English success copy.
+  for (const expected of [
+    "Payment Successful",
+    "Payment confirmed",
+    "Amount paid",
+    "Customer name",
+    "Payment date &amp; time (Asia/Muscat)",
+    "Thawani Pay reference",
+    "Booking reference",
+    "Share your payment confirmation",
+    "Share your PDF invoice or a screenshot of this page",
+    "Share invoice on WhatsApp",
+    "Message on WhatsApp",
+    "Download PDF invoice",
+    "Your appointment is still confirmed separately.",
+    "Crystal Beauty Center will confirm your final appointment with you after payment verification.",
+    "An email with your PDF invoice is sent at the same time to you and to",
+    "Confirming your payment…",
+    "Check status again",
+    "Back to deposit page",
+  ]) {
+    assert.ok(en.includes(expected), `English deposit page should include success copy: ${expected}`);
+  }
+  assert.ok(en.includes('aria-label="10 Omani Rials"'));
+
+  // Arabic success copy, RTL-safe and fully localized.
+  for (const expected of [
+    "تم الدفع بنجاح",
+    "تم تأكيد الدفع",
+    "المبلغ المدفوع",
+    "اسم العميل",
+    "تاريخ ووقت الدفع (آسيا/مسقط)",
+    "رقم مرجع ثواني باي",
+    "رقم مرجع الحجز",
+    "شاركي تأكيد الدفع",
+    "شاركي فاتورة PDF أو لقطة شاشة من هذه الصفحة",
+    "شاركي الفاتورة عبر واتساب",
+    "راسلينا عبر واتساب",
+    "تحميل فاتورة PDF",
+    "لا يزال الموعد يحتاج إلى تأكيد منفصل.",
+    "ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي بعد التحقق من الدفع.",
+    "جارٍ تأكيد الدفع…",
+    "التحقق من الحالة مرة أخرى",
+    "العودة إلى صفحة العربون",
+  ]) {
+    assert.ok(ar.includes(expected), `Arabic deposit page should include success copy: ${expected}`);
+  }
+  assert.ok(ar.includes('aria-label="10 ريال عماني"'));
+
+  // Client contract: server-verified paid state only, polling, storage fallback, no inline handlers/styles.
+  for (const [label, html] of [
+    ["EN", en],
+    ["AR", ar],
+  ]) {
+    assert.ok(!/\son[a-z]+\s*=/i.test(html), `${label} must not use inline event handlers`);
+    assert.ok(!/\sstyle="/i.test(html), `${label} must not use inline styles`);
+  }
+  for (const expected of [
+    "/api/deposit-status?ref=",
+    "/api/deposit-invoice?ref=",
+    "crystalDepositReference",
+    "sessionStorage",
+    "localStorage",
+    "Asia/Muscat",
+    "STATUS_POLL_INTERVAL_MS = 2000",
+    "STATUS_POLL_TIMEOUT_MS = 40000",
+    'state === "paid"',
+    'data.reference === reference',
+    "navigator.canShare",
+    "navigator.share",
+    "download",
+  ]) {
+    assert.ok(js.includes(expected), `deposit.js should implement: ${expected}`);
+  }
+  assert.ok(!/successNotice/.test(js), "generic success notice must not render without server verification");
+  assert.ok(js.includes('setBodyState("success")'));
+  assert.ok(js.includes('showFlow("verifying")'));
+  assert.ok(js.includes('showFlow("retry")'));
+  assert.ok(js.includes('showFlow("fallback")'));
 });
 
 test("deposit client script: localized validation, consent and safe API payload", () => {
@@ -181,8 +300,24 @@ test("deposit client script: localized validation, consent and safe API payload"
   ]) {
     assert.ok(!js.includes(removed), `deposit.js must not promise: ${removed}`);
   }
-  assert.ok(js.includes("send your PDF invoice/receipt and all payment and booking updates to your email address"));
-  assert.ok(js.includes("ستتحقق كريستال بيوتي سنتر من الدفع وترسل فاتورة PDF وتحديثات الدفع والحجز إلى بريدك الإلكتروني"));
+  for (const expected of [
+    "Confirming your payment…",
+    "We couldn't confirm this payment",
+    "Check status again",
+    "Share invoice on WhatsApp",
+    "/api/deposit-status?ref=",
+    "/api/deposit-invoice?ref=",
+    "crystalDepositReference",
+    "Asia/Muscat",
+    "Payment Successful",
+    "social.media@maryanagroup.com",
+  ]) {
+    assert.ok(js.includes(expected) || en.includes(expected), `deposit client/pages should include: ${expected}`);
+  }
+  assert.ok(js.includes("Share invoice on WhatsApp") === false, "share button label lives in HTML");
+  assert.ok(en.includes("Share invoice on WhatsApp"));
+  assert.ok(ar.includes("شاركي الفاتورة عبر واتساب"));
+  assert.ok(js.includes("Payment Successful") === false);
 
   // Phone fields stay dir=ltr without example placeholders; no LRM/RLM marks are needed.
   assert.ok(en.includes('<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required'));
@@ -196,8 +331,7 @@ test("deposit client script: localized validation, consent and safe API payload"
   assert.match(css, /\.deposit-steps\s*\{[\s\S]*?margin:\s*26px 0 0;[\s\S]*?padding:\s*22px 0 0;/);
   assert.match(css, /\.deposit-step\s*\{[\s\S]*?height:\s*100%;/);
   assert.match(css, /\.omr-amount\s*\{[\s\S]*?direction:\s*ltr;[\s\S]*?unicode-bidi:\s*isolate;/);
-  assert.ok(js.includes("Omani Rials"), "deposit.js should provide the English accessible amount label");
-  assert.ok(js.includes("{omr}"), "success notices should render the official OMR symbol");
+  assert.ok(js.includes("Asia/Muscat"), "deposit.js should format payment dates in Oman time");
 
   // Payload contains only validated form data; price is never client-supplied.
   const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);

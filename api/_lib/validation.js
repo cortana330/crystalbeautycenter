@@ -8,6 +8,11 @@ const DEPOSIT_AMOUNT_BAISA = 10000;
 
 const NAME_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DEPOSIT_REFERENCE_PATTERN = /^mahva-deposit-\d{10,20}-[0-9a-f]{12}$/;
+
+function isValidDepositReference(value) {
+  return typeof value === "string" && DEPOSIT_REFERENCE_PATTERN.test(value);
+}
 
 function normalizeLanguage(value, fallback = "en") {
   return typeof value === "string" && SUPPORTED_LANGUAGES.has(value) ? value : fallback;
@@ -97,6 +102,7 @@ export {
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   SUPPORTED_LANGUAGES,
+  isValidDepositReference,
   normalizeEmail,
   normalizeLanguage,
   normalizeName,

@@ -594,3 +594,39 @@ html[dir="rtl"] .legal-section h2 {
 html[dir="rtl"] .legal-section strong {
   font-weight: 600;
 }
+
+/* Deposit success and payment-return states */
+html[dir="rtl"] .deposit-success__eyebrow,
+html[dir="rtl"] .deposit-success__amount-label,
+html[dir="rtl"] .deposit-success__row dt,
+html[dir="rtl"] .deposit-success__share h3 {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[dir="rtl"] .deposit-success__title,
+html[dir="rtl"] .deposit-flow__title {
+  line-height: 1.35;
+}
+
+html[dir="rtl"] .deposit-success__title {
+  font-size: clamp(2rem, 4.6vw, 3rem);
+}
+
+html[dir="rtl"] .deposit-success__lede,
+html[dir="rtl"] .deposit-flow__text,
+html[dir="rtl"] .deposit-success__note p,
+html[dir="rtl"] .deposit-success__share p {
+  line-height: 1.85;
+}
+
+html[dir="rtl"] .deposit-success__eyebrow,
+html[dir="rtl"] .deposit-success__amount-label,
+html[dir="rtl"] .deposit-success__row dt {
+  font-size: 0.82rem;
+}
+
+html[dir="rtl"] .deposit-success__row dd {
+  font-size: 0.95rem;
+  line-height: 1.7;
+}

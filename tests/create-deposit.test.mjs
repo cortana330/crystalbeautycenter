@@ -81,8 +81,14 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
     assert.deepEqual(upstream.body.products, [
       { name: "Mahva Booking Deposit", quantity: 1, unit_amount: 10000 },
     ]);
-    assert.equal(upstream.body.success_url, "https://crystalbeautycenter.com/deposit?payment=success");
-    assert.equal(upstream.body.cancel_url, "https://crystalbeautycenter.com/deposit?payment=cancelled");
+    assert.equal(
+      upstream.body.success_url,
+      `https://crystalbeautycenter.com/deposit?payment=success&ref=${result.json.reference}`
+    );
+    assert.equal(
+      upstream.body.cancel_url,
+      `https://crystalbeautycenter.com/deposit?payment=cancelled&ref=${result.json.reference}`
+    );
     assert.equal(upstream.body.expire_in_minutes, 60);
     assert.deepEqual(upstream.body.metadata, {
       staff: "Mahva",
@@ -123,8 +129,6 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
     assert.deepEqual(Object.keys(stored.notifications).sort(), [
       "emailCustomer",
       "emailSalon",
-      "whatsappCustomer",
-      "whatsappSalon",
     ]);
     for (const flag of Object.values(stored.notifications)) {
       assert.equal(flag.status, "pending");
@@ -222,7 +226,7 @@ test("normalizes Omani local/+968/968/00968 numbers and rejects international or
   }
 });
 
-test("uses only fixed localized return URLs selected by a validated language", async () => {
+test("uses only fixed localized return URLs selected by a validated language, with the booking ref", async () => {
   const services = await startDepositServices();
   const enSuccess = "https://crystalbeautycenter.com/deposit?payment=success";
   const enCancel = "https://crystalbeautycenter.com/deposit?payment=cancelled";
@@ -253,8 +257,16 @@ test("uses only fixed localized return URLs selected by a validated language", a
       );
       assert.equal(result.status, 200, testCase.path);
       const upstream = services.thawani.requests[services.thawani.requests.length - 1].body;
-      assert.equal(upstream.success_url, testCase.success, testCase.path);
-      assert.equal(upstream.cancel_url, testCase.cancel, testCase.path);
+      assert.equal(
+        upstream.success_url,
+        `${testCase.success}&ref=${result.json.reference}`,
+        testCase.path
+      );
+      assert.equal(
+        upstream.cancel_url,
+        `${testCase.cancel}&ref=${result.json.reference}`,
+        testCase.path
+      );
       assert.equal(upstream.mode, "payment");
       assert.deepEqual(upstream.products, [
         { name: testCase.productName, quantity: 1, unit_amount: 10000 },
@@ -453,11 +465,11 @@ test("encodes URL values and supports explicit non-production base overrides", a
     );
     assert.equal(
       services.thawani.requests[0].body.success_url,
-      "https://preview.example.test/deposit?payment=success"
+      `https://preview.example.test/deposit?payment=success&ref=${result.json.reference}`
     );
     assert.equal(
       services.thawani.requests[0].body.cancel_url,
-      "https://preview.example.test/deposit?payment=cancelled"
+      `https://preview.example.test/deposit?payment=cancelled&ref=${result.json.reference}`
     );
     assert.equal(TEST_PUBLIC, "pk_test_public");
   } finally {

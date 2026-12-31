@@ -75,6 +75,64 @@
 
         <p class="deposit-notice" data-deposit-notice role="status" hidden></p>
 
+        <section class="deposit-success" data-deposit-success hidden aria-labelledby="deposit-success-title">
+          <div class="deposit-success__badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" focusable="false">
+              <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <p class="deposit-success__eyebrow">Payment confirmed</p>
+          <h2 class="deposit-success__title" id="deposit-success-title">Payment Successful</h2>
+          <p class="deposit-success__lede">Your advance booking deposit has been received. Thank you.</p>
+          <div class="deposit-success__amount">
+            <span class="deposit-success__amount-label">Amount paid</span>
+            <span class="omr-amount" role="img" aria-label="10 Omani Rials"><svg class="omr-symbol" viewBox="0 0 922.01 479.53" aria-hidden="true" focusable="false"><use href="#omr-symbol"></use></svg><span class="omr-amount__num" aria-hidden="true">10</span></span>
+          </div>
+          <dl class="deposit-success__details">
+            <div class="deposit-success__row">
+              <dt>Customer name</dt>
+              <dd data-success-name dir="auto">—</dd>
+            </div>
+            <div class="deposit-success__row">
+              <dt>Payment date &amp; time (Asia/Muscat)</dt>
+              <dd data-success-date dir="auto">—</dd>
+            </div>
+            <div class="deposit-success__row" data-success-thawani-row>
+              <dt>Thawani Pay reference</dt>
+              <dd data-success-thawani dir="ltr">—</dd>
+            </div>
+            <div class="deposit-success__row">
+              <dt>Booking reference</dt>
+              <dd data-success-reference dir="ltr">—</dd>
+            </div>
+          </dl>
+          <div class="deposit-success__share">
+            <h3>Share your payment confirmation</h3>
+            <p>Share your PDF invoice or a screenshot of this page with Crystal Beauty Center on WhatsApp at <span dir="ltr">+968 9667 8580</span>.</p>
+            <div class="deposit-success__actions">
+              <button type="button" class="btn btn--navy deposit-success__share-btn" data-success-share>Share invoice on WhatsApp</button>
+              <a class="btn btn--ghost" data-success-whatsapp href="https://wa.me/96896678580?text=Hello%20Crystal%20Beauty%20Center%2C%20I%20paid%20my%20booking%20deposit.%20Please%20see%20my%20payment%20confirmation." target="_blank" rel="noopener">Message on WhatsApp</a>
+              <a class="btn btn--ghost" data-success-invoice href="/api/deposit-invoice" download>Download PDF invoice</a>
+            </div>
+            <p class="deposit-success__share-status" data-success-share-status role="status" aria-live="polite"></p>
+          </div>
+          <div class="deposit-success__note">
+            <p><strong>Your appointment is still confirmed separately.</strong> Paying this deposit does not confirm an appointment; Crystal Beauty Center will confirm your final appointment with you after payment verification.</p>
+            <p>An email with your PDF invoice is sent at the same time to you and to <a href="mailto:social.media@maryanagroup.com">social.media@maryanagroup.com</a>.</p>
+          </div>
+        </section>
+
+        <section class="deposit-flow" data-deposit-flow hidden aria-live="polite">
+          <div class="deposit-flow__spinner" data-flow-spinner aria-hidden="true"></div>
+          <h2 class="deposit-flow__title" data-flow-title>Confirming your payment…</h2>
+          <p class="deposit-flow__text" data-flow-text>Please wait while we verify your payment with Thawani Pay. This usually takes a few seconds.</p>
+          <div class="deposit-flow__actions" data-flow-actions hidden>
+            <button type="button" class="btn btn--navy" data-flow-retry>Check status again</button>
+            <a class="btn btn--ghost" data-flow-whatsapp href="https://wa.me/96896678580?text=Hello%20Crystal%20Beauty%20Center%2C%20I%20need%20help%20confirming%20my%20deposit%20payment." target="_blank" rel="noopener">Message on WhatsApp</a>
+            <a class="btn btn--ghost" data-flow-restart href="/deposit" hidden>Back to deposit page</a>
+          </div>
+        </section>
+
         <form class="deposit-form" data-deposit-form novalidate>
           <div class="deposit-form__grid">
             <div class="deposit-field">

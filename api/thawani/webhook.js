@@ -9,56 +9,33 @@
  * 1. Verify the official Thawani HMAC-SHA256 signature over the raw body and
  *    timestamp (`thawani-signature`, `thawani-timestamp`) before reading JSON.
  * 2. Never trust the webhook payload or redirect query as payment proof.
- *    Re-fetch the session from Thawani and require payment_status "paid",
- *    currency "OMR", total_amount 10000 baisa (OMR 10) and a matching
- *    client_reference_id / session_id / stored booking.
- * 3. Store paid status and per-channel notification flags in Upstash Redis.
+ *    Payment verification, booking finalization and email delivery are shared
+ *    with /api/deposit-status via api/_lib/finalize-booking.js.
+ * 3. Store paid status and email-channel notification flags in Upstash Redis.
  *    Retries skip channels already marked sent and retry only failed channels.
- * 4. Return 2xx only after every channel succeeded (or was already sent).
+ * 4. Return 2xx only after every email channel succeeded (or was already sent).
  */
 
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { jsonResponse, readRawText } from "../_lib/http.js";
 import {
-  acquireLock,
   getBooking,
   getBookingReferenceBySession,
   readRedisConfig,
-  releaseLock,
-  saveBooking,
 } from "../_lib/redis.js";
+import { readNotificationsConfig } from "../_lib/notifications.js";
 import {
-  NOTIFICATION_CHANNELS,
-  readNotificationsConfig,
-  sendNotificationChannel,
-} from "../_lib/notifications.js";
-import { DEPOSIT_AMOUNT_BAISA } from "../_lib/validation.js";
+  finalizeBooking,
+  isValidBooking,
+  readThawaniConfig,
+} from "../_lib/finalize-booking.js";
 
-const DEFAULT_API_BASE = "https://checkout.thawani.om/api/v1";
-const UPSTREAM_TIMEOUT_MS = 10000;
 const MAX_WEBHOOK_BYTES = 256 * 1024;
 const HANDLED_EVENTS = new Set(["checkout.completed", "checkout.paid"]);
-const USER_AGENT = "CrystalBeautyCenter/1.0 (+https://crystalbeautycenter.com)";
 
 const GENERIC_ERROR = "Webhook could not be processed.";
 const STORAGE_ERROR = "Booking service is temporarily unavailable.";
 const VERIFICATION_ERROR = "Payment verification failed.";
-
-function normalizeBase(value, fallback) {
-  const raw = typeof value === "string" && value.trim() ? value.trim() : fallback;
-  return raw.replace(/\/+$/, "");
-}
-
-function readConfig() {
-  const secretKey = process.env.THAWANI_SECRET_KEY;
-  const webhookSecret = process.env.THAWANI_WEBHOOK_SECRET;
-  if (!secretKey || !webhookSecret) return null;
-  return {
-    secretKey,
-    webhookSecret,
-    apiBase: normalizeBase(process.env.THAWANI_API_BASE, DEFAULT_API_BASE),
-  };
-}
 
 function verifySignature(rawBody, timestamp, signature, secret) {
   if (!rawBody || !timestamp || !signature || !secret) return false;
@@ -86,105 +63,6 @@ function logFailure(stage, detail) {
   console.error(`[thawani-webhook] ${stage}${suffix}`);
 }
 
-async function fetchThawaniSession(config, sessionId) {
-  let response;
-  try {
-    response = await fetch(
-      `${config.apiBase}/checkout/session/${encodeURIComponent(sessionId)}`,
-      {
-        method: "GET",
-        headers: {
-          "thawani-api-key": config.secretKey,
-          Accept: "application/json",
-          "User-Agent": USER_AGENT,
-        },
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      }
-    );
-  } catch (error) {
-    logFailure("Thawani session request failed", error && error.name ? error.name : "Error");
-    return null;
-  }
-
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    logFailure("Thawani session response was not JSON", `status=${response.status}`);
-    return null;
-  }
-
-  if (
-    !response.ok ||
-    !payload ||
-    payload.success !== true ||
-    !payload.data ||
-    typeof payload.data !== "object"
-  ) {
-    logFailure("Thawani rejected the session lookup", `status=${response.status}`);
-    return null;
-  }
-
-  return payload.data;
-}
-
-function verifyPaidSession(session, sessionId, booking) {
-  if (!session || typeof session !== "object") return "missing_session";
-  if (session.payment_status !== "paid") return "not_paid";
-  if (session.currency !== "OMR") return "currency_mismatch";
-  if (session.total_amount !== DEPOSIT_AMOUNT_BAISA) return "amount_mismatch";
-  if (session.session_id !== sessionId) return "session_mismatch";
-  if (session.client_reference_id !== booking.reference) return "reference_mismatch";
-  if (booking.sessionId !== sessionId) return "booking_session_mismatch";
-  return null;
-}
-
-function isValidBooking(booking, reference) {
-  if (!booking || typeof booking !== "object" || Array.isArray(booking)) return false;
-  if (booking.reference !== reference) return false;
-  if (booking.consent !== true) return false;
-  if (!booking.customer || typeof booking.customer !== "object") return false;
-  for (const field of ["fullName", "phone", "email"]) {
-    if (typeof booking.customer[field] !== "string" || !booking.customer[field].trim()) {
-      return false;
-    }
-  }
-  if (typeof booking.sessionId !== "string" || !booking.sessionId) return false;
-  return true;
-}
-
-function ensureNotificationFlags(booking) {
-  if (!booking.notifications || typeof booking.notifications !== "object") {
-    booking.notifications = {};
-  }
-  let changed = false;
-  for (const channel of NOTIFICATION_CHANNELS) {
-    const flag = booking.notifications[channel];
-    if (!flag || typeof flag !== "object") {
-      booking.notifications[channel] = { status: "pending", attempts: 0 };
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-async function persistBooking(redis, booking) {
-  try {
-    await saveBooking(redis, booking);
-    return true;
-  } catch {
-    // One quick retry; per-channel flags must reach storage so a retry does
-    // not resend an already-successful notification.
-    try {
-      await saveBooking(redis, booking);
-      return true;
-    } catch (error) {
-      logFailure("Could not persist booking", safeErrorCode(error));
-      return false;
-    }
-  }
-}
-
 export default {
   async fetch(request) {
     if (request.method !== "POST") {
@@ -206,8 +84,8 @@ export default {
     }
     const rawBody = rawResult.raw;
 
-    const config = readConfig();
-    if (!config) {
+    const config = readThawaniConfig();
+    if (!config || !config.webhookSecret) {
       logFailure("Webhook or Thawani environment is not configured");
       return jsonResponse({ error: GENERIC_ERROR }, 500);
     }
@@ -275,100 +153,38 @@ export default {
       return jsonResponse({ error: VERIFICATION_ERROR }, 409);
     }
 
-    const lockToken = randomBytes(16).toString("hex");
-    let locked = false;
-    try {
-      locked = await acquireLock(redis, reference, lockToken);
-    } catch (error) {
-      logFailure("Could not acquire processing lock", safeErrorCode(error));
-      return jsonResponse({ error: STORAGE_ERROR }, 503);
-    }
-    if (!locked) {
-      logFailure("Duplicate webhook is already being processed");
-      return jsonResponse({ error: STORAGE_ERROR }, 503, { "Retry-After": "5" });
-    }
+    const result = await finalizeBooking({
+      redis,
+      thawaniConfig: config,
+      notificationsConfig: readNotificationsConfig(),
+      reference,
+      sessionId,
+      log: logFailure,
+    });
 
-    try {
-      const session = await fetchThawaniSession(config, sessionId);
-      if (!session) {
-        return jsonResponse({ error: VERIFICATION_ERROR }, 502);
-      }
-
-      const rejection = verifyPaidSession(session, sessionId, booking);
-      if (rejection) {
-        logFailure("Session verification rejected", rejection);
+    switch (result.outcome) {
+      case "paid":
+        if (result.failedChannels.length > 0) {
+          return jsonResponse({ error: "Notification delivery incomplete." }, 502);
+        }
+        return jsonResponse({ received: true }, 200);
+      case "pending":
+        logFailure("Session verification rejected", result.reason || "not_paid");
         return jsonResponse({ error: VERIFICATION_ERROR }, 409);
-      }
-
-      const now = new Date().toISOString();
-      let bookingChanged = false;
-
-      if (booking.status !== "paid") {
-        booking.status = "paid";
-        booking.paidAt = booking.paidAt || now;
-        if (session.invoice !== undefined && session.invoice !== null) {
-          booking.thawaniInvoice = String(session.invoice);
-        }
-        bookingChanged = true;
-      }
-      if (ensureNotificationFlags(booking)) bookingChanged = true;
-
-      if (bookingChanged) {
-        booking.updatedAt = now;
-        if (!(await persistBooking(redis, booking))) {
-          return jsonResponse({ error: STORAGE_ERROR }, 503);
-        }
-      }
-
-      const notificationConfig = readNotificationsConfig();
-      const failedChannels = [];
-
-      for (const channel of NOTIFICATION_CHANNELS) {
-        const flag = booking.notifications[channel];
-        if (flag.status === "sent" || flag.status === "skipped") continue;
-
-        const result = await sendNotificationChannel(notificationConfig, channel, booking);
-
-        if (result.skipped) {
-          flag.status = "skipped";
-          flag.skippedReason = result.reason || "skipped";
-          flag.skippedAt = new Date().toISOString();
-          delete flag.lastError;
-          booking.updatedAt = new Date().toISOString();
-          if (!(await persistBooking(redis, booking))) {
-            return jsonResponse({ error: STORAGE_ERROR }, 503);
-          }
-          continue;
-        }
-
-        flag.attempts = Number.isInteger(flag.attempts) ? flag.attempts + 1 : 1;
-        flag.lastAttemptAt = new Date().toISOString();
-
-        if (result.ok) {
-          flag.status = "sent";
-          flag.sentAt = new Date().toISOString();
-          delete flag.lastError;
-        } else {
-          flag.status = "failed";
-          flag.lastError = result.error || "send_failed";
-          failedChannels.push(channel);
-          logFailure("Notification channel failed", `${channel}:${flag.lastError}`);
-        }
-
-        booking.updatedAt = new Date().toISOString();
-        if (!(await persistBooking(redis, booking))) {
-          return jsonResponse({ error: STORAGE_ERROR }, 503);
-        }
-      }
-
-      if (failedChannels.length > 0) {
-        logFailure("Notification delivery incomplete", failedChannels.join(","));
-        return jsonResponse({ error: "Notification delivery incomplete." }, 502);
-      }
-
-      return jsonResponse({ received: true }, 200);
-    } finally {
-      await releaseLock(redis, reference, lockToken);
+      case "verification_failed":
+        return jsonResponse({ error: VERIFICATION_ERROR }, 409);
+      case "upstream_error":
+        return jsonResponse({ error: VERIFICATION_ERROR }, 502);
+      case "locked":
+        logFailure("Duplicate webhook is already being processed");
+        return jsonResponse({ error: STORAGE_ERROR }, 503, { "Retry-After": "5" });
+      case "storage_error":
+        return jsonResponse({ error: STORAGE_ERROR }, 503);
+      case "invalid_booking":
+        logFailure("Stored booking record is invalid");
+        return jsonResponse({ error: VERIFICATION_ERROR }, 409);
+      default:
+        return jsonResponse({ error: GENERIC_ERROR }, 500);
     }
   },
 };

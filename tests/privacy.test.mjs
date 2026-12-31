@@ -24,6 +24,18 @@ test("privacy pages: bilingual policy, deletion anchor, footer links and clean C
     assert.ok(html.includes("Upstash"), `${label} must mention booking state storage`);
     assert.ok(html.includes("Resend"), `${label} must mention email delivery`);
     assert.ok(html.includes("Cloudflare"), `${label} must mention DNS/network infrastructure`);
+    // Automated WhatsApp/Meta messaging has been removed; manual WhatsApp contact remains.
+    for (const removed of [
+      "Meta / WhatsApp Cloud API",
+      "Meta / واتساب كلاود إيه بي آي",
+      "WhatsApp Cloud API",
+      "via WhatsApp and email",
+      "WhatsApp and email updates",
+      "عبر واتساب والبريد الإلكتروني",
+      "تحديثات واتساب والبريد الإلكتروني",
+    ]) {
+      assert.ok(!html.includes(removed), `${label} privacy policy must not mention automated WhatsApp/Meta: ${removed}`);
+    }
     // CSP allows only self-hosted scripts and the existing JSON-LD hashes, so the policy pages add no inline code.
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), `${label} must not use inline scripts`);
     assert.ok(!/\sstyle="/i.test(html), `${label} must not use inline style attributes`);

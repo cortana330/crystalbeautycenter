@@ -534,3 +534,303 @@
     padding: 12px;
   }
 }
+
+/* Payment return states: confirming, retry/fallback and verified success */
+.deposit-success[hidden],
+.deposit-flow[hidden],
+.deposit-flow__spinner[hidden],
+.deposit-flow__actions[hidden] {
+  display: none !important;
+}
+
+.deposit-state-verifying .deposit-hero,
+.deposit-state-verifying .deposit-form,
+.deposit-state-verifying .deposit-steps,
+.deposit-state-verifying .deposit-help,
+.deposit-state-verifying .deposit-notice,
+.deposit-state-retry .deposit-hero,
+.deposit-state-retry .deposit-form,
+.deposit-state-retry .deposit-steps,
+.deposit-state-retry .deposit-help,
+.deposit-state-retry .deposit-notice,
+.deposit-state-fallback .deposit-hero,
+.deposit-state-fallback .deposit-form,
+.deposit-state-fallback .deposit-steps,
+.deposit-state-fallback .deposit-help,
+.deposit-state-fallback .deposit-notice,
+.deposit-state-success .deposit-hero,
+.deposit-state-success .deposit-form,
+.deposit-state-success .deposit-steps,
+.deposit-state-success .deposit-help,
+.deposit-state-success .deposit-notice {
+  display: none !important;
+}
+
+.deposit-flow {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(30px, 6vw, 56px) 12px;
+  text-align: center;
+}
+
+.deposit-flow__spinner {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-top-color: var(--navy);
+  animation: deposit-spin 0.9s linear infinite;
+}
+
+@keyframes deposit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.deposit-flow__title {
+  margin: 0;
+  color: var(--navy-deep);
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  line-height: 1.2;
+}
+
+.deposit-flow__text {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.deposit-flow__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.deposit-success {
+  display: grid;
+  gap: 0;
+  padding-block: 4px;
+  text-align: center;
+}
+
+.deposit-success__badge {
+  display: grid;
+  place-items: center;
+  width: 86px;
+  height: 86px;
+  margin: 4px auto 18px;
+  border-radius: 50%;
+  background: var(--navy-deep);
+  color: #d8b77c;
+  box-shadow: 0 0 0 8px var(--ivory), 0 0 0 9px var(--line);
+}
+
+.deposit-success__badge svg {
+  width: 40px;
+  height: 40px;
+}
+
+.deposit-success__eyebrow {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.deposit-success__title {
+  margin: 0 0 10px;
+  color: var(--navy-deep);
+  font-size: clamp(2.2rem, 4.8vw, 3.4rem);
+  line-height: 1.05;
+}
+
+.deposit-success__lede {
+  max-width: 46ch;
+  margin: 0 auto 18px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.deposit-success__amount {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  max-width: 260px;
+  margin: 0 auto 22px;
+  padding: 14px 24px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+}
+
+.deposit-success__amount-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.deposit-success__amount .omr-amount {
+  color: var(--navy-deep);
+  font-size: clamp(2.2rem, 5vw, 2.9rem);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.deposit-success__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 22px;
+  text-align: start;
+  border-top: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
+}
+
+.deposit-success__row {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
+}
+
+.deposit-success__row dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.deposit-success__row dd {
+  margin: 0;
+  color: var(--navy-deep);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.deposit-success__row dd[dir="ltr"] {
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: isolate;
+}
+
+.deposit-success__share {
+  margin-bottom: 16px;
+  padding: 18px 18px 16px;
+  background: var(--navy-deep);
+  color: var(--ivory);
+  text-align: start;
+}
+
+.deposit-success__share h3 {
+  margin: 0 0 8px;
+  color: var(--white);
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.deposit-success__share p {
+  margin: 0 0 14px;
+  color: rgba(250, 248, 244, 0.82);
+  font-size: 0.86rem;
+  line-height: 1.65;
+}
+
+.deposit-success__share p span[dir="ltr"] {
+  color: var(--white);
+  font-weight: 500;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.deposit-success__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.deposit-success__actions .btn {
+  flex: 1 1 190px;
+  justify-content: center;
+  text-align: center;
+}
+
+.deposit-success__share .btn--ghost {
+  border-color: rgba(250, 248, 244, 0.38);
+  color: var(--ivory);
+}
+
+.deposit-success__share .btn--ghost:hover {
+  background: rgba(250, 248, 244, 0.08);
+  border-color: var(--ivory);
+  color: var(--white);
+}
+
+.deposit-success__share-status {
+  min-height: 1.4em;
+  margin: 10px 0 0 !important;
+  color: var(--aqua-soft) !important;
+  font-size: 0.78rem !important;
+  line-height: 1.5 !important;
+}
+
+.deposit-success__note {
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid #b08d57;
+  text-align: start;
+}
+
+.deposit-success__note p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.deposit-success__note a {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .deposit-success__details {
+    grid-template-columns: 1fr;
+  }
+
+  .deposit-success__actions .btn {
+    flex-basis: 100%;
+  }
+
+  .deposit-success__share {
+    padding: 16px 14px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deposit-flow__spinner {
+    animation-duration: 2.4s;
+  }
+}

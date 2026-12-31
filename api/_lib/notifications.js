@@ -1,10 +1,11 @@
 "use strict";
 
 /**
- * Operational notifications for paid OMR 10 deposit bookings.
+ * Operational email notifications for paid OMR 10 deposit bookings.
  *
- * Email: Resend HTTP API (no SDK).
- * WhatsApp: Meta WhatsApp Cloud API template messages (no SDK).
+ * Delivery: Resend HTTP API (no SDK).
+ * Manual WhatsApp contact numbers and links are handled by the pages and the
+ * generated invoice; this module never calls any messaging API.
  *
  * Nothing here logs message bodies, recipient details or tokens. Callers only
  * receive small, safe error codes and store per-channel delivery flags.
@@ -14,25 +15,13 @@ import { InvoiceError, buildInvoicePdf } from "./invoice.js";
 
 const REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_RESEND_BASE = "https://api.resend.com";
-const DEFAULT_WHATSAPP_BASE = "https://graph.facebook.com";
-const DEFAULT_WHATSAPP_VERSION = "v27.0";
-const MAX_WHATSAPP_ERROR_TOKEN_LENGTH = 120;
-const MAX_WHATSAPP_DETAIL_LENGTH = 48;
-const WHATSAPP_SENDER_NUMBER = "96871500881";
 const SALON_MANUAL_WHATSAPP = "+968 9667 8580";
-const WHATSAPP_NOTIFICATIONS_FLAG = "WHATSAPP_NOTIFICATIONS_ENABLED";
-const WHATSAPP_DISABLED_REASON = "whatsapp_disabled";
 
 const EMAIL_SUBJECT_EN = "OMR 10 deposit received";
 const SALON_SUBJECT_PREFIX =
   "OMR 10 deposit received — appointment NOT confirmed";
 
-const NOTIFICATION_CHANNELS = [
-  "emailSalon",
-  "emailCustomer",
-  "whatsappSalon",
-  "whatsappCustomer",
-];
+const NOTIFICATION_CHANNELS = ["emailSalon", "emailCustomer"];
 
 function normalizeBase(value, fallback) {
   const raw = typeof value === "string" && value.trim() ? value.trim() : fallback;
@@ -44,22 +33,7 @@ function readTrimmedEnv(name) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function readBooleanFlag(name) {
-  const value = readTrimmedEnv(name).toLowerCase();
-  return value === "true" || value === "1" || value === "yes";
-}
-
-function normalizeWhatsAppNumber(raw) {
-  if (typeof raw !== "string") return null;
-  let digits = raw.trim().replace(/[\s().\-]/g, "");
-  if (digits.startsWith("+")) digits = digits.slice(1);
-  if (digits.startsWith("00")) digits = digits.slice(2);
-  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
-  return digits;
-}
-
 function readNotificationsConfig() {
-  const whatsappEnabled = readBooleanFlag(WHATSAPP_NOTIFICATIONS_FLAG);
   const resendKey = readTrimmedEnv("RESEND_API_KEY");
   const fromEmail = readTrimmedEnv("BOOKING_FROM_EMAIL");
   const notifyEmail = readTrimmedEnv("BOOKING_NOTIFY_EMAIL");
@@ -73,35 +47,7 @@ function readNotificationsConfig() {
         }
       : null;
 
-  const phoneNumberId = readTrimmedEnv("WHATSAPP_PHONE_NUMBER_ID");
-  const accessToken = readTrimmedEnv("WHATSAPP_ACCESS_TOKEN");
-  const rawVersion = readTrimmedEnv("WHATSAPP_API_VERSION");
-  const apiVersion = /^v\d+\.\d+$/.test(rawVersion)
-    ? rawVersion
-    : DEFAULT_WHATSAPP_VERSION;
-  const rawSalonNumber = readTrimmedEnv("WHATSAPP_SALON_NUMBER");
-  const normalizedSalonNumber = normalizeWhatsAppNumber(rawSalonNumber);
-  // Cloud API rejects self-sends (error 131021). If no distinct salon/staff
-  // number is configured, skip the salon WhatsApp channel and rely on email.
-  const salonNumber =
-    normalizedSalonNumber && normalizedSalonNumber !== WHATSAPP_SENDER_NUMBER
-      ? normalizedSalonNumber
-      : null;
-  const whatsapp =
-    phoneNumberId && accessToken
-      ? {
-          phoneNumberId,
-          accessToken,
-          apiVersion,
-          salonNumber,
-          apiBase: normalizeBase(
-            process.env.WHATSAPP_API_BASE,
-            DEFAULT_WHATSAPP_BASE
-          ),
-        }
-      : null;
-
-  return { email, whatsapp, salonNumber, whatsappEnabled };
+  return { email };
 }
 
 function escapeHtml(value) {
@@ -122,7 +68,7 @@ function emailShell({ lang, dir, title, paragraphs, footer }) {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
 <body style="margin:0;padding:24px;background:#faf8f4;color:#14283c;font-family:Arial,sans-serif;">
 <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e1d8;padding:28px;">
-<h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;color:#0a2338;">${escapeHtml(title)}</h1>
+<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#0a2338;">${escapeHtml(title)}</h1>
 ${body}
 <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e7e1d8;color:#5b6672;font-size:12px;line-height:1.6;">${escapeHtml(footer)}</p>
 </div>
@@ -257,55 +203,6 @@ function buildCustomerEmail(booking) {
   return { subject, html, text };
 }
 
-function buildCustomerWhatsAppPayload(booking) {
-  return {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to: booking.customer.phone.replace(/^\+/, ""),
-    type: "template",
-    template: {
-      name: "deposit_customer",
-      language: { code: booking.language === "ar" ? "ar" : "en_US" },
-      components: [
-        {
-          type: "body",
-          parameters: [
-            { type: "text", text: booking.customer.fullName },
-            { type: "text", text: booking.reference },
-          ],
-        },
-      ],
-    },
-  };
-}
-
-function buildSalonWhatsAppPayload(booking, config) {
-  const salonNumber =
-    config.salonNumber || (config.whatsapp && config.whatsapp.salonNumber);
-  return {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to: salonNumber,
-    type: "template",
-    template: {
-      name: "deposit_salon",
-      language: { code: "en_US" },
-      components: [
-        {
-          type: "body",
-          parameters: [
-            { type: "text", text: booking.customer.fullName },
-            { type: "text", text: booking.customer.phone },
-            { type: "text", text: booking.customer.email },
-            { type: "text", text: booking.reference },
-            { type: "text", text: booking.language === "ar" ? "ar" : "en" },
-          ],
-        },
-      ],
-    },
-  };
-}
-
 async function sendEmail(config, kind, booking) {
   if (!config.email) return { ok: false, error: "email_not_configured" };
 
@@ -361,191 +258,24 @@ async function sendEmail(config, kind, booking) {
   return { ok: true };
 }
 
-function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function safeMetaNumber(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    const text = String(Math.trunc(value));
-    return /^\d{1,10}$/.test(text) ? text : "";
-  }
-  if (typeof value === "string") {
-    const text = value.trim();
-    return /^\d{1,10}$/.test(text) ? text : "";
-  }
-  return "";
-}
-
-function sanitizeMetaDetail(value, sensitiveValues = []) {
-  if (typeof value !== "string" && typeof value !== "number") return "";
-  let text = String(value).trim();
-  if (!text) return "";
-  text = text.slice(0, 300);
-
-  const sensitive = sensitiveValues
-    .filter((item) => typeof item === "string")
-    .map((item) => item.trim())
-    .filter((item) => item.length >= 3)
-    .sort((a, b) => b.length - a.length);
-  for (const secret of sensitive) {
-    text = text.replace(new RegExp(escapeRegExp(secret), "gi"), " ");
-  }
-
-  text = text
-    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, " ")
-    .replace(/https?:\/\/\S+/gi, " ")
-    .replace(/\+?\d[\d\s().-]{5,}\d/g, " ")
-    .replace(/\b\d{5,}\b/g, " ")
-    .replace(/\b[A-Za-z0-9_-]{20,}\b/g, " ")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase();
-
-  for (const secret of sensitive) {
-    const slug = secret.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    if (slug.length >= 3) text = text.split(slug).join("_");
-  }
-
-  return text
-    .replace(/_+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, MAX_WHATSAPP_DETAIL_LENGTH)
-    .replace(/_+$/g, "");
-}
-
-function buildWhatsAppHttpError(status, payload, sensitiveValues = []) {
-  const base = `whatsapp_http_${status}`;
-  const metaError =
-    payload &&
-    typeof payload === "object" &&
-    !Array.isArray(payload) &&
-    payload.error &&
-    typeof payload.error === "object" &&
-    !Array.isArray(payload.error)
-      ? payload.error
-      : null;
-  if (!metaError) return base;
-
-  const parts = [base];
-  const code = safeMetaNumber(metaError.code);
-  const subcode = safeMetaNumber(metaError.error_subcode);
-  if (code) parts.push(`code${code}`);
-  if (subcode) parts.push(`subcode${subcode}`);
-
-  const details =
-    metaError.error_data &&
-    typeof metaError.error_data === "object" &&
-    !Array.isArray(metaError.error_data) &&
-    typeof metaError.error_data.details === "string"
-      ? metaError.error_data.details
-      : "";
-  const detail =
-    sanitizeMetaDetail(details, sensitiveValues) ||
-    sanitizeMetaDetail(metaError.message, sensitiveValues);
-  if (detail) parts.push(detail);
-
-  return parts
-    .join("_")
-    .slice(0, MAX_WHATSAPP_ERROR_TOKEN_LENGTH)
-    .replace(/_+$/g, "");
-}
-
-async function readWhatsAppHttpError(response, sensitiveValues = []) {
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  return buildWhatsAppHttpError(response.status, payload, sensitiveValues);
-}
-
-async function sendWhatsApp(config, kind, booking) {
-  // Email-only by default: WhatsApp is a dormant opt-in channel until
-  // WHATSAPP_NOTIFICATIONS_ENABLED is explicitly enabled.
-  if (!config || config.whatsappEnabled !== true) {
-    return { ok: true, skipped: true, reason: WHATSAPP_DISABLED_REASON };
-  }
-
-  if (kind === "salon") {
-    const salonNumber =
-      config.salonNumber || (config.whatsapp && config.whatsapp.salonNumber);
-    if (!salonNumber) return { ok: true, skipped: true, reason: "salon_whatsapp_skipped" };
-    if (!config.whatsapp) return { ok: false, error: "whatsapp_not_configured" };
-  } else if (!config.whatsapp) {
-    return { ok: false, error: "whatsapp_not_configured" };
-  }
-
-  const payload =
-    kind === "salon"
-      ? buildSalonWhatsAppPayload(booking, config)
-      : buildCustomerWhatsAppPayload(booking);
-  const url =
-    `${config.whatsapp.apiBase}/${config.whatsapp.apiVersion}/` +
-    `${encodeURIComponent(config.whatsapp.phoneNumberId)}/messages`;
-
-  let response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.whatsapp.accessToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    return { ok: false, error: "whatsapp_network" };
-  }
-
-  if (!response.ok) {
-    const sensitiveValues = [
-      config.whatsapp.accessToken,
-      config.whatsapp.salonNumber,
-      config.salonNumber,
-      booking && booking.customer ? booking.customer.fullName : "",
-      booking && booking.customer ? booking.customer.email : "",
-      booking && booking.customer ? booking.customer.phone : "",
-    ];
-    return { ok: false, error: await readWhatsAppHttpError(response, sensitiveValues) };
-  }
-
-  return { ok: true };
-}
-
 async function sendNotificationChannel(config, channel, booking) {
   switch (channel) {
     case "emailSalon":
       return sendEmail(config, "salon", booking);
     case "emailCustomer":
       return sendEmail(config, "customer", booking);
-    case "whatsappSalon":
-      return sendWhatsApp(config, "salon", booking);
-    case "whatsappCustomer":
-      return sendWhatsApp(config, "customer", booking);
     default:
       return { ok: false, error: "unknown_channel" };
   }
 }
 
 export {
-  DEFAULT_WHATSAPP_VERSION,
   EMAIL_SUBJECT_EN,
   NOTIFICATION_CHANNELS,
   SALON_SUBJECT_PREFIX,
-  WHATSAPP_DISABLED_REASON,
-  WHATSAPP_NOTIFICATIONS_FLAG,
-  WHATSAPP_SENDER_NUMBER,
   buildCustomerEmail,
-  buildCustomerWhatsAppPayload,
   buildSalonEmail,
-  buildSalonWhatsAppPayload,
   escapeHtml,
-  normalizeWhatsAppNumber,
   readNotificationsConfig,
   sendNotificationChannel,
 };
