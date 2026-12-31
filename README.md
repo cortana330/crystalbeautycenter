@@ -127,7 +127,7 @@ assets/css/deposit.css
 assets/js/site.js
 assets/js/deposit.js
 assets/images/        (optimised JPG/PNG + favicons; logo.png embedded in invoices)
-assets/fonts/         (Tajawal Regular/Bold + OFL.txt for non-Latin invoice names)
+assets/fonts/         (Jost + Tajawal Regular/Bold + OFL licenses for embedded invoice typography)
 tests/                (local checks only; excluded from deploys)
 robots.txt            sitemap.xml            site.webmanifest
 vercel.json
