@@ -10,6 +10,8 @@
  * receive small, safe error codes and store per-channel delivery flags.
  */
 
+import { InvoiceError, buildInvoicePdf } from "./invoice.js";
+
 const REQUEST_TIMEOUT_MS = 10000;
 const DEFAULT_RESEND_BASE = "https://api.resend.com";
 const DEFAULT_WHATSAPP_BASE = "https://graph.facebook.com";
@@ -18,6 +20,8 @@ const MAX_WHATSAPP_ERROR_TOKEN_LENGTH = 120;
 const MAX_WHATSAPP_DETAIL_LENGTH = 48;
 const WHATSAPP_SENDER_NUMBER = "96871500881";
 const SALON_MANUAL_WHATSAPP = "+968 9667 8580";
+const WHATSAPP_NOTIFICATIONS_FLAG = "WHATSAPP_NOTIFICATIONS_ENABLED";
+const WHATSAPP_DISABLED_REASON = "whatsapp_disabled";
 
 const EMAIL_SUBJECT_EN = "OMR 10 deposit received";
 const SALON_SUBJECT_PREFIX =
@@ -40,6 +44,11 @@ function readTrimmedEnv(name) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function readBooleanFlag(name) {
+  const value = readTrimmedEnv(name).toLowerCase();
+  return value === "true" || value === "1" || value === "yes";
+}
+
 function normalizeWhatsAppNumber(raw) {
   if (typeof raw !== "string") return null;
   let digits = raw.trim().replace(/[\s().\-]/g, "");
@@ -50,6 +59,7 @@ function normalizeWhatsAppNumber(raw) {
 }
 
 function readNotificationsConfig() {
+  const whatsappEnabled = readBooleanFlag(WHATSAPP_NOTIFICATIONS_FLAG);
   const resendKey = readTrimmedEnv("RESEND_API_KEY");
   const fromEmail = readTrimmedEnv("BOOKING_FROM_EMAIL");
   const notifyEmail = readTrimmedEnv("BOOKING_NOTIFY_EMAIL");
@@ -91,7 +101,7 @@ function readNotificationsConfig() {
         }
       : null;
 
-  return { email, whatsapp, salonNumber };
+  return { email, whatsapp, salonNumber, whatsappEnabled };
 }
 
 function escapeHtml(value) {
@@ -128,6 +138,7 @@ function buildSalonEmail(booking) {
 
   const lines = [
     "A new OMR 10 advance booking deposit has been received through Thawani Pay.",
+    "The branded advance booking deposit invoice and payment receipt (PDF) is attached.",
     "",
     "Appointment status: NOT CONFIRMED. Crystal Beauty Center must confirm the final appointment with the customer separately.",
     "",
@@ -141,7 +152,7 @@ function buildSalonEmail(booking) {
     "",
     `The customer was told that paying the OMR 10 deposit does not confirm an appointment. Contact the customer to arrange and confirm the final appointment. ${SALON_MANUAL_WHATSAPP} remains the manual confirmation number on the website.`,
     "",
-    "This is an operational booking notification, not a payment receipt.",
+    "This is an operational booking notification. The attached PDF is the payment receipt for the OMR 10 advance booking deposit.",
   ];
   const text = lines.join("\n");
 
@@ -151,6 +162,7 @@ function buildSalonEmail(booking) {
     title: "OMR 10 deposit received — appointment NOT confirmed",
     paragraphs: [
       "A new OMR 10 advance booking deposit has been received through Thawani Pay.",
+      "The branded advance booking deposit invoice and payment receipt (PDF) is attached to this email.",
       "<strong>Appointment status: NOT CONFIRMED.</strong> Crystal Beauty Center must confirm the final appointment with the customer separately.",
       `Booking reference: <strong dir="ltr">${escapeHtml(reference)}</strong><br>
 Customer name: ${escapeHtml(customer.fullName)}<br>
@@ -161,7 +173,8 @@ Consent to WhatsApp and email updates: ${booking.consent ? "Yes" : "No"}<br>
 Thawani session: <span dir="ltr">${escapeHtml(booking.sessionId || "-")}</span>`,
       `The customer was told that paying the OMR 10 deposit does not confirm an appointment. Contact the customer to arrange and confirm the final appointment. <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span> remains the manual confirmation number on the website.`,
     ],
-    footer: "This is an operational booking notification, not a payment receipt.",
+    footer:
+      "This is an operational booking notification. The attached PDF is the payment receipt for the OMR 10 advance booking deposit.",
   });
 
   return { subject, html, text };
@@ -178,10 +191,11 @@ function buildCustomerEmail(booking) {
       "",
       "استلمنا عربون الحجز المقدم البالغ 10 ريال عماني لموعد ماهفا في كريستال بيوتي سنتر.",
       `رقم المرجع: ${reference}`,
+      "تم إرفاق فاتورة عربون الحجز وإيصال الدفع بصيغة PDF.",
       "",
       "ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي.",
       "",
-      "بعد التحقق من الدفع، يتم إرسال تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
+      "بعد التحقق من الدفع، تُرسل تحديثات الدفع والحجز عبر البريد الإلكتروني.",
       `لأي استفسار، راسلي كريستال بيوتي سنتر عبر واتساب على ${SALON_MANUAL_WHATSAPP}.`,
       "",
       "كريستال بيوتي سنتر، مسقط، سلطنة عمان",
@@ -196,8 +210,9 @@ function buildCustomerEmail(booking) {
         `مرحباً ${escapeHtml(customer.fullName)}،`,
         "استلمنا عربون الحجز المقدم البالغ 10 ريال عماني لموعد ماهفا في كريستال بيوتي سنتر.",
         `رقم المرجع: <strong dir="ltr">${escapeHtml(reference)}</strong>`,
+        "تم إرفاق فاتورة عربون الحجز وإيصال الدفع بصيغة PDF.",
         "ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي.",
-        "بعد التحقق من الدفع، يتم إرسال تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
+        "بعد التحقق من الدفع، تُرسل تحديثات الدفع والحجز عبر البريد الإلكتروني.",
         `لأي استفسار، راسلي كريستال بيوتي سنتر عبر واتساب على <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span>.`,
         "كريستال بيوتي سنتر، مسقط، سلطنة عمان",
       ],
@@ -212,14 +227,15 @@ function buildCustomerEmail(booking) {
     "",
     "We received your OMR 10 advance booking deposit for Mahva at Crystal Beauty Center.",
     `Reference: ${reference}`,
+    "Your advance booking deposit invoice and payment receipt is attached as a PDF.",
     "",
     "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment.",
     "",
-    "After the payment is verified, payment and booking updates are sent via WhatsApp and email.",
+    "After the payment is verified, payment and booking updates are sent by email.",
     `If you have questions, message Crystal Beauty Center on WhatsApp at ${SALON_MANUAL_WHATSAPP}.`,
     "",
     "Crystal Beauty Center, Muscat, Sultanate of Oman",
-    "This email is a payment and booking update, not a tax receipt.",
+    "Your PDF invoice is attached. This email is a payment and booking update, not a tax receipt.",
   ];
   const text = lines.join("\n");
   const html = emailShell({
@@ -230,8 +246,9 @@ function buildCustomerEmail(booking) {
       `Hello ${escapeHtml(customer.fullName)},`,
       "We received your OMR 10 advance booking deposit for Mahva at Crystal Beauty Center.",
       `Reference: <strong dir="ltr">${escapeHtml(reference)}</strong>`,
+      "Your advance booking deposit invoice and payment receipt is attached as a PDF.",
       "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment.",
-      "After the payment is verified, payment and booking updates are sent via WhatsApp and email.",
+      "After the payment is verified, payment and booking updates are sent by email.",
       `If you have questions, message Crystal Beauty Center on WhatsApp at <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span>.`,
       "Crystal Beauty Center, Muscat, Sultanate of Oman",
     ],
@@ -292,6 +309,16 @@ function buildSalonWhatsAppPayload(booking, config) {
 async function sendEmail(config, kind, booking) {
   if (!config.email) return { ok: false, error: "email_not_configured" };
 
+  let invoice;
+  try {
+    invoice = await buildInvoicePdf(booking);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof InvoiceError ? error.code : "invoice_generation_failed",
+    };
+  }
+
   const message =
     kind === "salon" ? buildSalonEmail(booking) : buildCustomerEmail(booking);
   const to = kind === "salon" ? config.email.notify : booking.customer.email;
@@ -313,6 +340,13 @@ async function sendEmail(config, kind, booking) {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        attachments: [
+          {
+            filename: invoice.filename,
+            content: invoice.base64,
+            content_type: "application/pdf",
+          },
+        ],
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -429,6 +463,12 @@ async function readWhatsAppHttpError(response, sensitiveValues = []) {
 }
 
 async function sendWhatsApp(config, kind, booking) {
+  // Email-only by default: WhatsApp is a dormant opt-in channel until
+  // WHATSAPP_NOTIFICATIONS_ENABLED is explicitly enabled.
+  if (!config || config.whatsappEnabled !== true) {
+    return { ok: true, skipped: true, reason: WHATSAPP_DISABLED_REASON };
+  }
+
   if (kind === "salon") {
     const salonNumber =
       config.salonNumber || (config.whatsapp && config.whatsapp.salonNumber);
@@ -497,6 +537,8 @@ export {
   EMAIL_SUBJECT_EN,
   NOTIFICATION_CHANNELS,
   SALON_SUBJECT_PREFIX,
+  WHATSAPP_DISABLED_REASON,
+  WHATSAPP_NOTIFICATIONS_FLAG,
   WHATSAPP_SENDER_NUMBER,
   buildCustomerEmail,
   buildCustomerWhatsAppPayload,

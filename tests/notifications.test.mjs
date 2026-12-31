@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_WHATSAPP_VERSION,
+  WHATSAPP_DISABLED_REASON,
+  WHATSAPP_NOTIFICATIONS_FLAG,
   WHATSAPP_SENDER_NUMBER,
   buildCustomerEmail,
   buildCustomerWhatsAppPayload,
@@ -34,6 +36,8 @@ function makeBooking(overrides = {}) {
       phone: "+96871500881",
       email: "aisha@example.com",
     },
+    paidAt: "2026-12-31T08:12:34.000Z",
+    thawaniInvoice: "inv_12345",
     ...overrides,
   };
 }
@@ -47,7 +51,9 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.match(en.text, /Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment\./);
   assert.ok(!/NOT confirmed yet/i.test(en.text));
   assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(en.text));
-  assert.match(en.text, /WhatsApp and email/i);
+  assert.match(en.text, /invoice and payment receipt is attached as a PDF/i);
+  assert.match(en.text, /updates are sent by email/i);
+  assert.ok(!/WhatsApp and email/i.test(en.text));
   assert.match(en.text, /\+968 9667 8580/);
   assert.match(en.text, /not a tax receipt/i);
   assert.ok(en.text.includes("Aisha <Al> & Balushi"));
@@ -66,7 +72,9 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.match(ar.text, /ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي\./);
   assert.ok(!/غير مؤكد/.test(ar.text));
   assert.ok(!/لا يؤكد الموعد/.test(ar.text));
-  assert.match(ar.text, /واتساب والبريد الإلكتروني/);
+  assert.match(ar.text, /تم إرفاق فاتورة عربون الحجز وإيصال الدفع بصيغة PDF/);
+  assert.match(ar.text, /تُرسل تحديثات الدفع والحجز عبر البريد الإلكتروني/);
+  assert.ok(!/واتساب والبريد الإلكتروني/.test(ar.text));
   assert.match(ar.text, /\+968 9667 8580/);
   assert.match(ar.text, /ليست إيصالاً ضريبياً/);
   assert.match(ar.html, /<html lang="ar" dir="rtl">/);
@@ -92,10 +100,12 @@ test("salon email: operational English notification with customer details", () =
     "Consent to WhatsApp and email updates: Yes",
     "sess_verified_123",
     "+968 9667 8580",
-    "not a payment receipt",
+    "invoice and payment receipt (PDF) is attached",
+    "attached PDF is the payment receipt for the OMR 10 advance booking deposit",
   ]) {
     assert.ok(mail.text.includes(expected), `salon text should include: ${expected}`);
   }
+  assert.ok(!mail.text.includes("not a payment receipt"));
   assert.match(mail.html, /<html lang="en" dir="ltr">/);
   assert.ok(mail.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(!mail.html.includes("Aisha <Al>"));
@@ -164,12 +174,14 @@ test("notification configuration requires complete envs and falls back to valid 
       WHATSAPP_SALON_NUMBER: undefined,
       WHATSAPP_API_BASE: undefined,
       RESEND_API_BASE: undefined,
+      [WHATSAPP_NOTIFICATIONS_FLAG]: undefined,
     },
     async () => {
       const empty = readNotificationsConfig();
       assert.equal(empty.email, null);
       assert.equal(empty.whatsapp, null);
       assert.equal(empty.salonNumber, null);
+      assert.equal(empty.whatsappEnabled, false);
 
       const booking = makeBooking();
       assert.deepEqual(await sendNotificationChannel(empty, "emailSalon", booking), {
@@ -177,10 +189,37 @@ test("notification configuration requires complete envs and falls back to valid 
         error: "email_not_configured",
       });
       assert.deepEqual(await sendNotificationChannel(empty, "whatsappCustomer", booking), {
+        ok: true,
+        skipped: true,
+        reason: WHATSAPP_DISABLED_REASON,
+      });
+      assert.deepEqual(await sendNotificationChannel(empty, "whatsappSalon", booking), {
+        ok: true,
+        skipped: true,
+        reason: WHATSAPP_DISABLED_REASON,
+      });
+    }
+  );
+
+  await withEnv(
+    {
+      RESEND_API_KEY: undefined,
+      BOOKING_FROM_EMAIL: undefined,
+      BOOKING_NOTIFY_EMAIL: undefined,
+      WHATSAPP_PHONE_NUMBER_ID: undefined,
+      WHATSAPP_ACCESS_TOKEN: undefined,
+      WHATSAPP_SALON_NUMBER: undefined,
+      [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
+    },
+    async () => {
+      const config = readNotificationsConfig();
+      assert.equal(config.whatsappEnabled, true);
+      const booking = makeBooking();
+      assert.deepEqual(await sendNotificationChannel(config, "whatsappCustomer", booking), {
         ok: false,
         error: "whatsapp_not_configured",
       });
-      assert.deepEqual(await sendNotificationChannel(empty, "whatsappSalon", booking), {
+      assert.deepEqual(await sendNotificationChannel(config, "whatsappSalon", booking), {
         ok: true,
         skipped: true,
         reason: "salon_whatsapp_skipped",
@@ -197,9 +236,11 @@ test("notification configuration requires complete envs and falls back to valid 
       WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
       WHATSAPP_API_VERSION: "not-a-version/../x",
       WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+      [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
     },
     async () => {
       const config = readNotificationsConfig();
+      assert.equal(config.whatsappEnabled, true);
       assert.ok(config.email);
       assert.ok(config.whatsapp);
       assert.equal(config.whatsapp.apiVersion, "v27.0");
@@ -214,9 +255,11 @@ test("notification configuration requires complete envs and falls back to valid 
       WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
       WHATSAPP_API_VERSION: "v26.0",
       WHATSAPP_SALON_NUMBER: undefined,
+      [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
     },
     async () => {
       const config = readNotificationsConfig();
+      assert.equal(config.whatsappEnabled, true);
       assert.equal(config.whatsapp.apiVersion, "v26.0");
       assert.equal(config.salonNumber, null);
       assert.equal(config.whatsapp.salonNumber, null);
@@ -230,6 +273,7 @@ test("notification configuration requires complete envs and falls back to valid 
         WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
         WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
         WHATSAPP_SALON_NUMBER: value,
+        [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
       },
       async () => {
         const config = readNotificationsConfig();
@@ -258,6 +302,7 @@ test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints",
     WHATSAPP_API_VERSION: undefined,
     WHATSAPP_SALON_NUMBER: "+968 7000 0000",
     WHATSAPP_API_BASE: whatsapp.url,
+    [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
   };
 
   try {
@@ -287,6 +332,19 @@ test("sends Resend emails and WhatsApp templates through mocked HTTP endpoints",
     assert.equal(customerMail.headers["idempotency-key"], `deposit-email-customer/${REFERENCE}`);
     assert.deepEqual(customerMail.body.to, ["aisha@example.com"]);
     assert.match(customerMail.body.subject, /^OMR 10 deposit received \(/);
+    for (const [label, mail] of [["salon", salonMail], ["customer", customerMail]]) {
+      assert.equal(mail.body.attachments?.length, 1, `${label} email must attach one PDF`);
+      const [attachment] = mail.body.attachments;
+      assert.equal(
+        attachment.filename,
+        `Crystal-Beauty-Center-Deposit-Invoice-${REFERENCE}.pdf`
+      );
+      assert.equal(attachment.content_type, "application/pdf");
+      const pdf = Buffer.from(attachment.content, "base64");
+      assert.equal(pdf.subarray(0, 5).toString("latin1"), "%PDF-");
+      assert.ok(pdf.toString("latin1").includes("%%EOF"));
+    }
+    assert.match(customerMail.body.text, /invoice and payment receipt is attached as a PDF/i);
     assert.ok(
       customerMail.body.text.includes(
         "Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment."
@@ -331,6 +389,7 @@ test("Arabic customer notification uses ar language code in email and WhatsApp",
         WHATSAPP_API_VERSION: undefined,
         WHATSAPP_SALON_NUMBER: undefined,
         WHATSAPP_API_BASE: whatsapp.url,
+        [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
       },
       async () => {
         const config = readNotificationsConfig();
@@ -345,6 +404,8 @@ test("Arabic customer notification uses ar language code in email and WhatsApp",
     assert.ok(!/غير مؤكد/.test(resend.requests[0].body.subject));
     assert.ok(!/غير مؤكد/.test(resend.requests[0].body.text));
     assert.match(resend.requests[0].body.html, /dir="rtl"/);
+    assert.match(resend.requests[0].body.text, /تم إرفاق فاتورة عربون الحجز وإيصال الدفع بصيغة PDF/);
+    assert.equal(resend.requests[0].body.attachments?.length, 1);
     assert.equal(whatsapp.requests.length, 1);
     assert.deepEqual(whatsapp.requests[0].body.template.language, { code: "ar" });
   } finally {
@@ -375,6 +436,7 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
         WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
         WHATSAPP_SALON_NUMBER: "+968 7000 0000",
         WHATSAPP_API_BASE: whatsapp.url,
+        [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
       },
       async () => {
         const config = readNotificationsConfig();
@@ -404,6 +466,7 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
       WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
       WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
       WHATSAPP_API_BASE: "http://127.0.0.1:1",
+      [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
     },
     async () => {
       const config = readNotificationsConfig();
@@ -418,6 +481,76 @@ test("provider errors return safe codes without throwing or leaking tokens", asy
       });
     }
   );
+});
+
+test("WhatsApp is skipped by default even when all WhatsApp credentials are configured", async () => {
+  const whatsapp = await startMockWhatsApp();
+  try {
+    await withEnv(
+      {
+        [WHATSAPP_NOTIFICATIONS_FLAG]: undefined,
+        WHATSAPP_PHONE_NUMBER_ID: TEST_WHATSAPP_PHONE_ID,
+        WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
+        WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+        WHATSAPP_API_BASE: whatsapp.url,
+      },
+      async () => {
+        const config = readNotificationsConfig();
+        assert.equal(config.whatsappEnabled, false);
+        assert.ok(config.whatsapp, "credentials remain parsed for later re-enablement");
+
+        const booking = makeBooking();
+        for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
+          assert.deepEqual(await sendNotificationChannel(config, channel, booking), {
+            ok: true,
+            skipped: true,
+            reason: WHATSAPP_DISABLED_REASON,
+          });
+        }
+      }
+    );
+    assert.equal(whatsapp.requests.length, 0, "Meta must not be called when disabled");
+  } finally {
+    await whatsapp.close();
+  }
+});
+
+test("email channels fail without calling Resend when the PDF invoice cannot be generated", async () => {
+  const resend = await startMockResend();
+  try {
+    await withEnv(
+      {
+        RESEND_API_KEY: TEST_RESEND_KEY,
+        BOOKING_FROM_EMAIL: "bookings@example.test",
+        BOOKING_NOTIFY_EMAIL: "salon@example.test",
+        RESEND_API_BASE: resend.url,
+        [WHATSAPP_NOTIFICATIONS_FLAG]: undefined,
+      },
+      async () => {
+        const config = readNotificationsConfig();
+        const pending = makeBooking({ status: "pending" });
+        assert.deepEqual(await sendNotificationChannel(config, "emailSalon", pending), {
+          ok: false,
+          error: "invoice_not_paid",
+        });
+        assert.deepEqual(await sendNotificationChannel(config, "emailCustomer", pending), {
+          ok: false,
+          error: "invoice_not_paid",
+        });
+
+        const malformed = makeBooking({
+          customer: { fullName: " ", phone: "+96871500888", email: "a@example.com" },
+        });
+        assert.deepEqual(await sendNotificationChannel(config, "emailCustomer", malformed), {
+          ok: false,
+          error: "invoice_invalid_booking",
+        });
+      }
+    );
+    assert.equal(resend.requests.length, 0, "no email may be sent without the invoice PDF");
+  } finally {
+    await resend.close();
+  }
 });
 
 test("WhatsApp HTTP errors persist sanitized Meta code, subcode and detail without secrets or PII", async () => {
@@ -450,6 +583,7 @@ test("WhatsApp HTTP errors persist sanitized Meta code, subcode and detail witho
         WHATSAPP_ACCESS_TOKEN: TEST_WHATSAPP_TOKEN,
         WHATSAPP_SALON_NUMBER: "+968 7000 0000",
         WHATSAPP_API_BASE: whatsapp.url,
+        [WHATSAPP_NOTIFICATIONS_FLAG]: "true",
       },
       async () => {
         const config = readNotificationsConfig();

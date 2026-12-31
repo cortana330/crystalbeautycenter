@@ -52,6 +52,7 @@ async function startServices() {
         WHATSAPP_API_VERSION: undefined,
         WHATSAPP_SALON_NUMBER: undefined,
         WHATSAPP_API_BASE: whatsapp.url,
+        WHATSAPP_NOTIFICATIONS_ENABLED: undefined,
         ...overrides,
       });
     },
@@ -109,6 +110,19 @@ function eventBody(sessionId, eventType = "checkout.completed", dataOverrides = 
       ...dataOverrides,
     },
   });
+}
+
+function assertInvoiceAttachment(email, reference) {
+  assert.equal(email.body.attachments?.length, 1, "email must carry the invoice PDF");
+  const [attachment] = email.body.attachments;
+  assert.equal(
+    attachment.filename,
+    `Crystal-Beauty-Center-Deposit-Invoice-${reference}.pdf`
+  );
+  assert.equal(attachment.content_type, "application/pdf");
+  const pdf = Buffer.from(attachment.content, "base64");
+  assert.equal(pdf.subarray(0, 5).toString("latin1"), "%PDF-");
+  assert.ok(pdf.toString("latin1").includes("%%EOF"));
 }
 
 async function sendWebhook(services, rawBody, options = {}) {
@@ -275,6 +289,8 @@ test("webhook refuses unpaid or mismatched sessions and leaves the booking pendi
       const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
       assert.equal(stored.status, "pending", testCase.name);
       assert.equal(stored.paidAt, null, testCase.name);
+      assert.equal(services.resend.requests.length, 0, `no email for unpaid ${testCase.name}`);
+      assert.equal(services.whatsapp.requests.length, 0, `no WhatsApp for unpaid ${testCase.name}`);
     }
 
     // Upstream failures are non-2xx and do not mark paid.
@@ -313,16 +329,19 @@ test("webhook refuses unpaid or mismatched sessions and leaves the booking pendi
     );
 
     assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 1, "only customer WhatsApp is sent; salon self-send is skipped");
+    assert.equal(services.whatsapp.requests.length, 0, "WhatsApp is disabled by default");
     const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
     assert.equal(stored.status, "paid");
     assert.equal(stored.notifications.whatsappSalon.status, "skipped");
+    assert.equal(stored.notifications.whatsappSalon.skippedReason, "whatsapp_disabled");
+    assert.equal(stored.notifications.whatsappCustomer.status, "skipped");
+    assert.equal(stored.notifications.whatsappCustomer.skippedReason, "whatsapp_disabled");
   } finally {
     await services.close();
   }
 });
 
-test("webhook confirms a paid booking, sends email + customer WhatsApp with salon WhatsApp skipped, and is idempotent on duplicates", async () => {
+test("webhook confirms a paid booking, emails both invoices with WhatsApp skipped by default, and is idempotent on duplicates", async () => {
   const services = await startServices();
   try {
     const booking = await seedBooking(services);
@@ -348,52 +367,56 @@ test("webhook confirms a paid booking, sends email + customer WhatsApp with salo
     assert.equal(stored.status, "paid");
     assert.equal(stored.thawaniInvoice, "inv_12345");
     assert.ok(stored.paidAt);
-    for (const channel of ["emailSalon", "emailCustomer", "whatsappCustomer"]) {
+    for (const channel of ["emailSalon", "emailCustomer"]) {
       assert.equal(stored.notifications[channel].status, "sent", channel);
       assert.equal(stored.notifications[channel].attempts, 1, channel);
       assert.ok(stored.notifications[channel].sentAt, channel);
       assert.equal(stored.notifications[channel].lastError, undefined, channel);
     }
-    assert.equal(stored.notifications.whatsappSalon.status, "skipped");
-    assert.equal(stored.notifications.whatsappSalon.skippedReason, "salon_whatsapp_skipped");
-    assert.equal(stored.notifications.whatsappSalon.attempts, 0);
-    assert.ok(stored.notifications.whatsappSalon.skippedAt);
-    assert.equal(stored.notifications.whatsappSalon.sentAt, undefined);
-    assert.equal(stored.notifications.whatsappSalon.lastError, undefined);
+    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
+      assert.equal(stored.notifications[channel].status, "skipped", channel);
+      assert.equal(stored.notifications[channel].skippedReason, "whatsapp_disabled", channel);
+      assert.equal(stored.notifications[channel].attempts, 0, channel);
+      assert.ok(stored.notifications[channel].skippedAt, channel);
+      assert.equal(stored.notifications[channel].sentAt, undefined, channel);
+      assert.equal(stored.notifications[channel].lastError, undefined, channel);
+    }
 
     assert.equal(services.resend.requests.length, 2);
     const [salonEmail, customerEmail] = services.resend.requests;
     assert.deepEqual(salonEmail.body.to, ["salon@example.test"]);
     assert.equal(salonEmail.headers["idempotency-key"], `deposit-email-salon/${booking.reference}`);
     assert.match(salonEmail.body.subject, /appointment NOT confirmed/);
+    assertInvoiceAttachment(salonEmail, booking.reference);
     assert.deepEqual(customerEmail.body.to, ["aisha@example.com"]);
     assert.equal(customerEmail.headers["idempotency-key"], `deposit-email-customer/${booking.reference}`);
     assert.match(customerEmail.body.subject, /^OMR 10 deposit received \(/);
+    assertInvoiceAttachment(customerEmail, booking.reference);
     assert.match(
       customerEmail.body.text,
       /Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment\./
     );
     assert.ok(!/NOT confirmed yet/i.test(customerEmail.body.text));
     assert.ok(!/Receiving the deposit does not confirm your appointment/i.test(customerEmail.body.text));
+    assert.ok(!/NOT confirmed yet/i.test(customerEmail.body.html));
 
-    assert.equal(services.whatsapp.requests.length, 1);
-    const [customerWhatsApp] = services.whatsapp.requests;
-    assert.equal(customerWhatsApp.body.template.name, "deposit_customer");
-    assert.deepEqual(customerWhatsApp.body.template.language, { code: "en_US" });
-    assert.equal(customerWhatsApp.body.to, "96871500881");
+    assert.equal(services.whatsapp.requests.length, 0, "Meta must not be called while disabled");
 
     // Duplicate delivery: no channel is resent and skipped remains skipped.
     const duplicate = await sendWebhook(services, raw);
     assert.equal(duplicate.status, 200);
     assert.deepEqual(duplicate.json, { received: true });
     assert.equal(services.resend.requests.length, 2);
-    assert.equal(services.whatsapp.requests.length, 1);
+    assert.equal(services.whatsapp.requests.length, 0);
     const afterDuplicate = services.redis.getJson(`deposit:booking:${booking.reference}`);
-    for (const channel of ["emailSalon", "emailCustomer", "whatsappCustomer"]) {
+    for (const channel of ["emailSalon", "emailCustomer"]) {
       assert.equal(afterDuplicate.notifications[channel].attempts, 1, channel);
     }
-    assert.equal(afterDuplicate.notifications.whatsappSalon.status, "skipped");
-    assert.equal(afterDuplicate.notifications.whatsappSalon.attempts, 0);
+    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
+      assert.equal(afterDuplicate.notifications[channel].status, "skipped", channel);
+      assert.equal(afterDuplicate.notifications[channel].skippedReason, "whatsapp_disabled", channel);
+      assert.equal(afterDuplicate.notifications[channel].attempts, 0, channel);
+    }
   } finally {
     await services.close();
   }
@@ -437,7 +460,10 @@ test("webhook retries only failed channels and never resends successful ones", a
     });
 
     const raw = eventBody(booking.sessionId);
-    const retryEnv = { WHATSAPP_SALON_NUMBER: "+968 7000 0000" };
+    const retryEnv = {
+      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
+      WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+    };
     const first = await sendWebhook(services, raw, { envOverrides: retryEnv });
     assert.equal(first.status, 502);
     assert.match(first.json.error, /incomplete/i);
@@ -494,6 +520,9 @@ test("webhook retries only failed channels and never resends successful ones", a
       services.resend.requests.map((request) => request.body.to[0]),
       ["salon@example.test", "aisha@example.com", "aisha@example.com"]
     );
+    // Every email attempt, including the retry, still carries the PDF invoice.
+    assertInvoiceAttachment(services.resend.requests[0], booking.reference);
+    assertInvoiceAttachment(services.resend.requests[2], booking.reference);
     // Retried email reuses the same idempotency key.
     assert.equal(
       services.resend.requests[2].headers["idempotency-key"],
@@ -551,18 +580,70 @@ test("webhook returns non-2xx when notification providers are not configured and
     assert.equal(first.status, 502);
     const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
     assert.equal(stored.status, "paid");
-    for (const channel of ["emailSalon", "emailCustomer", "whatsappSalon", "whatsappCustomer"]) {
+    for (const channel of ["emailSalon", "emailCustomer"]) {
       assert.equal(stored.notifications[channel].status, "failed", channel);
+      assert.equal(stored.notifications[channel].lastError, "email_not_configured", channel);
     }
-    assert.equal(stored.notifications.emailSalon.lastError, "email_not_configured");
-    assert.equal(stored.notifications.whatsappCustomer.lastError, "whatsapp_not_configured");
+    for (const channel of ["whatsappSalon", "whatsappCustomer"]) {
+      assert.equal(stored.notifications[channel].status, "skipped", channel);
+      assert.equal(stored.notifications[channel].skippedReason, "whatsapp_disabled", channel);
+      assert.equal(stored.notifications[channel].attempts, 0, channel);
+    }
+    assert.equal(services.resend.requests.length, 0);
+    assert.equal(services.whatsapp.requests.length, 0);
 
     const retry = await sendWebhook(services, eventBody(booking.sessionId), {
       envOverrides: { WHATSAPP_SALON_NUMBER: "+968 7000 0000" },
     });
     assert.equal(retry.status, 200);
     assert.equal(services.resend.requests.length, 2);
+    assertInvoiceAttachment(services.resend.requests[0], booking.reference);
+    assertInvoiceAttachment(services.resend.requests[1], booking.reference);
+    assert.equal(services.whatsapp.requests.length, 0);
+  } finally {
+    await services.close();
+  }
+});
+
+test("webhook fails WhatsApp channels only when explicitly enabled and credentials are missing", async () => {
+  const services = await startServices();
+  try {
+    const booking = await seedBooking(services);
+    usePaidSession(services, booking);
+    const raw = eventBody(booking.sessionId);
+    const missingWhatsApp = {
+      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
+      WHATSAPP_PHONE_NUMBER_ID: undefined,
+      WHATSAPP_ACCESS_TOKEN: undefined,
+      WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+    };
+
+    const first = await sendWebhook(services, raw, { envOverrides: missingWhatsApp });
+    assert.equal(first.status, 502);
+    const stored = services.redis.getJson(`deposit:booking:${booking.reference}`);
+    assert.equal(stored.notifications.emailSalon.status, "sent");
+    assert.equal(stored.notifications.emailCustomer.status, "sent");
+    assert.equal(stored.notifications.whatsappSalon.status, "failed");
+    assert.equal(stored.notifications.whatsappSalon.lastError, "whatsapp_not_configured");
+    assert.equal(stored.notifications.whatsappCustomer.status, "failed");
+    assert.equal(stored.notifications.whatsappCustomer.lastError, "whatsapp_not_configured");
+    assert.equal(services.resend.requests.length, 2);
+    assert.equal(services.whatsapp.requests.length, 0);
+
+    const retry = await sendWebhook(services, raw, {
+      envOverrides: {
+        WHATSAPP_NOTIFICATIONS_ENABLED: "true",
+        WHATSAPP_SALON_NUMBER: "+968 7000 0000",
+      },
+    });
+    assert.equal(retry.status, 200);
+    assert.equal(services.resend.requests.length, 2, "already-sent emails are not resent");
     assert.equal(services.whatsapp.requests.length, 2);
+    const afterRetry = services.redis.getJson(`deposit:booking:${booking.reference}`);
+    assert.equal(afterRetry.notifications.whatsappSalon.status, "sent");
+    assert.equal(afterRetry.notifications.whatsappSalon.attempts, 2);
+    assert.equal(afterRetry.notifications.whatsappCustomer.status, "sent");
+    assert.equal(afterRetry.notifications.whatsappCustomer.attempts, 2);
   } finally {
     await services.close();
   }
@@ -575,7 +656,9 @@ test("webhook skips salon WhatsApp when WHATSAPP_SALON_NUMBER is unset and keeps
     usePaidSession(services, booking);
     const raw = eventBody(booking.sessionId);
 
-    const result = await sendWebhook(services, raw);
+    const result = await sendWebhook(services, raw, {
+      envOverrides: { WHATSAPP_NOTIFICATIONS_ENABLED: "true" },
+    });
     assert.equal(result.status, 200);
     assert.deepEqual(result.json, { received: true });
     assert.equal(services.resend.requests.length, 2, "salon and customer emails both sent");
@@ -592,7 +675,9 @@ test("webhook skips salon WhatsApp when WHATSAPP_SALON_NUMBER is unset and keeps
     assert.equal(stored.notifications.whatsappSalon.lastError, undefined);
 
     // A retry does not attempt the skipped self-send and does not resend others.
-    const duplicate = await sendWebhook(services, raw);
+    const duplicate = await sendWebhook(services, raw, {
+      envOverrides: { WHATSAPP_NOTIFICATIONS_ENABLED: "true" },
+    });
     assert.equal(duplicate.status, 200);
     assert.equal(services.resend.requests.length, 2);
     assert.equal(services.whatsapp.requests.length, 1);
@@ -607,7 +692,10 @@ test("webhook skips salon WhatsApp when WHATSAPP_SALON_NUMBER equals the sender 
     const booking = await seedBooking(services);
     usePaidSession(services, booking);
     const raw = eventBody(booking.sessionId);
-    const sameSenderEnv = { WHATSAPP_SALON_NUMBER: "+968 7150 0881" };
+    const sameSenderEnv = {
+      WHATSAPP_NOTIFICATIONS_ENABLED: "true",
+      WHATSAPP_SALON_NUMBER: "+968 7150 0881",
+    };
 
     const result = await sendWebhook(services, raw, { envOverrides: sameSenderEnv });
     assert.equal(result.status, 200);
