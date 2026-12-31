@@ -87,7 +87,7 @@ Optional test-only base overrides: `THAWANI_API_BASE`, `THAWANI_CHECKOUT_BASE`, 
      - `{{1}}`: customer full name
      - `{{2}}`: booking reference (`mahva-deposit-…`)
      - Sample `en_US` body: `Hello {{1}}, we received your OMR 10 booking deposit (reference {{2}}). Crystal Beauty Center will contact you on WhatsApp to confirm your final appointment. Payment and booking updates are sent via WhatsApp and email.`
-     - Sample `ar` body: `مرحباً {{1}}، استلمنا عربون الحجز البالغ 10 ر.ع. (المرجع {{2}}). ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي. تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.`
+     - Sample `ar` body: `مرحباً {{1}}، استلمنا عربون الحجز البالغ 10 ريال عماني (المرجع {{2}}). ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي. تُرسل تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.`
    - **`deposit_salon`** — optional; only needed if a distinct staff WhatsApp recipient number is configured later. With only `+968 7150 0881` available, do not create this template; the salon alert is sent by email to `BOOKING_NOTIFY_EMAIL`. Language `en_US`:
      - `{{1}}`: customer full name
      - `{{2}}`: customer WhatsApp phone in E.164 (e.g. `+96871500881`)

@@ -127,7 +127,8 @@ test(
             "Required deposit",
             "OMR 10",
             "Full name",
-            "Omani WhatsApp phone",
+            "Phone Number",
+            "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
             "Email",
             "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
             "Pay OMR 10 Deposit",
@@ -251,7 +252,7 @@ test(
           await page.locator("#deposit-phone-error").waitFor({ state: "visible" });
           assert.equal(
             (await page.locator("#deposit-phone-error").textContent()).trim(),
-            "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881)."
+            "Please enter a valid phone number."
           );
           assert.equal(await page.locator("#deposit-phone").getAttribute("aria-invalid"), "true");
           await page.waitForTimeout(100);

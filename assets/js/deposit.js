@@ -22,13 +22,13 @@
         validationSummary: "يرجى مراجعة الحقول المحددة أدناه.",
         nameRequired: "يرجى إدخال الاسم الكامل.",
         nameInvalid: "يجب أن يتكوّن الاسم الكامل من حرفين إلى 100 حرف.",
-        phoneRequired: "يرجى إدخال رقم الواتساب.",
-        phoneInvalid: "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل {local} أو {intl}).",
+        phoneRequired: "يرجى إدخال رقم الهاتف.",
+        phoneInvalid: "يرجى إدخال رقم هاتف صحيح.",
         emailRequired: "يرجى إدخال البريد الإلكتروني.",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
         consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
         successNotice:
-          "شكراً لكِ. إذا أكملتِ دفع العربون البالغ 10 ر.ع.، ستتحقق كريستال بيوتي سنتر من الدفع وترسل تحديثات الدفع والحجز إلى رقم واتساب وبريدك الإلكتروني. استلام العربون لا يؤكد الموعد — ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
+          "شكراً لكِ. إذا أكملتِ دفع العربون البالغ {omr}، ستتحقق كريستال بيوتي سنتر من الدفع وترسل تحديثات الدفع والحجز إلى رقم واتساب وبريدك الإلكتروني. استلام العربون لا يؤكد الموعد — ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
         cancelledNotice:
           "تم إلغاء الدفع ولم يتم خصم أي مبلغ عبر هذه الصفحة. يمكنك المحاولة مرة أخرى متى شئتِ.",
       }
@@ -39,8 +39,8 @@
         validationSummary: "Please review the highlighted fields below.",
         nameRequired: "Please enter your full name.",
         nameInvalid: "Full name must be between 2 and 100 characters.",
-        phoneRequired: "Please enter your WhatsApp phone number.",
-        phoneInvalid: "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881).",
+        phoneRequired: "Please enter your phone number.",
+        phoneInvalid: "Please enter a valid phone number.",
         emailRequired: "Please enter your email address.",
         emailInvalid: "Please enter a valid email address.",
         consentRequired: "Please agree to receive payment and booking updates via WhatsApp and email.",
@@ -50,33 +50,44 @@
           "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
       };
 
-  const PHONE_EXAMPLES = {
-    local: "7150 0881",
-    intl: "+968 7150 0881",
+  const defaultLabelNodes = [...payButton.childNodes].map((node) => node.cloneNode(true));
+
+  const createOmrAmount = (amount = "10") => {
+    const wrapper = document.createElement("span");
+    wrapper.className = "omr-amount";
+    wrapper.setAttribute("role", "img");
+    wrapper.setAttribute("aria-label", `${amount} ريال عماني`);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "omr-symbol");
+    svg.setAttribute("viewBox", "0 0 922.01 479.53");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#omr-symbol");
+    svg.append(use);
+    const number = document.createElement("span");
+    number.className = "omr-amount__num";
+    number.setAttribute("aria-hidden", "true");
+    number.textContent = amount;
+    wrapper.append(svg, number);
+    return wrapper;
   };
 
-  const buildMessage = (template) => {
-    if (!template.includes("{")) return template;
-    const fragment = document.createDocumentFragment();
-    let cursor = 0;
-    for (const match of template.matchAll(/\{(\w+)\}/g)) {
-      if (match.index > cursor) fragment.append(template.slice(cursor, match.index));
-      const value = PHONE_EXAMPLES[match[1]];
-      if (value === undefined) {
-        fragment.append(match[0]);
-      } else {
-        const bdi = document.createElement("bdi");
-        bdi.dir = "ltr";
-        bdi.textContent = value;
-        fragment.append(bdi);
-      }
-      cursor = match.index + match[0].length;
+  const setNotice = (message, tone) => {
+    if (!notice) return;
+    notice.hidden = false;
+    notice.dataset.tone = tone;
+    if (message.includes("{omr}")) {
+      const [before, ...after] = message.split("{omr}");
+      notice.replaceChildren(
+        document.createTextNode(before),
+        createOmrAmount("10"),
+        document.createTextNode(after.join(""))
+      );
+    } else {
+      notice.textContent = message;
     }
-    if (cursor < template.length) fragment.append(template.slice(cursor));
-    return fragment;
   };
-
-  const defaultLabel = payButton.textContent.trim();
 
   const setStatus = (message, tone) => {
     if (!status) return;
@@ -94,7 +105,7 @@
   const resetButton = () => {
     payButton.disabled = false;
     payButton.removeAttribute("aria-busy");
-    payButton.textContent = defaultLabel;
+    payButton.replaceChildren(...defaultLabelNodes.map((node) => node.cloneNode(true)));
   };
 
   const normalizePhone = (raw) => {
@@ -163,7 +174,7 @@
         const trimmed = String(value).trim();
         if (!trimmed) return { error: strings.phoneRequired };
         const normalized = normalizePhone(trimmed);
-        if (!normalized) return { error: buildMessage(strings.phoneInvalid) };
+        if (!normalized) return { error: strings.phoneInvalid };
         return { value: normalized };
       }
       case "email": {
@@ -215,10 +226,10 @@
   /* Return from Thawani: never treat the query string as payment proof. */
   const paymentState = new URLSearchParams(window.location.search).get("payment");
   if (notice && (paymentState === "success" || paymentState === "cancelled")) {
-    notice.hidden = false;
-    notice.dataset.tone = paymentState;
-    notice.textContent =
-      paymentState === "success" ? strings.successNotice : strings.cancelledNotice;
+    setNotice(
+      paymentState === "success" ? strings.successNotice : strings.cancelledNotice,
+      paymentState
+    );
   }
 
   let pending = false;

@@ -58,10 +58,11 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.ok(!/NOT confirmed yet|does not confirm your appointment/i.test(en.html));
 
   const ar = buildCustomerEmail(makeBooking({ language: "ar" }));
-  assert.match(ar.subject, /تم استلام عربون 10 ر\.ع\./);
+  assert.match(ar.subject, /تم استلام عربون 10 ريال عماني/);
   assert.ok(!/غير مؤكد/.test(ar.subject));
   assert.ok(ar.subject.includes(REFERENCE));
-  assert.match(ar.text, /10 ر\.ع\./);
+  assert.match(ar.text, /10 ريال عماني/);
+  assert.ok(!/ر\.ع\./.test(ar.subject + ar.text + ar.html));
   assert.match(ar.text, /ستتواصل معك كريستال بيوتي سنتر عبر واتساب لتأكيد موعدك النهائي\./);
   assert.ok(!/غير مؤكد/.test(ar.text));
   assert.ok(!/لا يؤكد الموعد/.test(ar.text));
@@ -340,7 +341,7 @@ test("Arabic customer notification uses ar language code in email and WhatsApp",
     );
 
     assert.equal(resend.requests.length, 1);
-    assert.match(resend.requests[0].body.subject, /تم استلام عربون 10 ر\.ع\./);
+    assert.match(resend.requests[0].body.subject, /تم استلام عربون 10 ريال عماني/);
     assert.ok(!/غير مؤكد/.test(resend.requests[0].body.subject));
     assert.ok(!/غير مؤكد/.test(resend.requests[0].body.text));
     assert.match(resend.requests[0].body.html, /dir="rtl"/);

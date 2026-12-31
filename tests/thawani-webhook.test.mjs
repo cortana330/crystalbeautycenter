@@ -473,7 +473,7 @@ test("webhook retries only failed channels and never resends successful ones", a
       `deposit-email-customer/${booking.reference}`
     );
     // Customer email was already failed, so the second send is Arabic.
-    assert.match(services.resend.requests[2].body.subject, /تم استلام عربون 10 ر\.ع\./);
+    assert.match(services.resend.requests[2].body.subject, /تم استلام عربون 10 ريال عماني/);
     assert.ok(!/غير مؤكد/.test(services.resend.requests[2].body.text));
 
     assert.equal(services.whatsapp.requests.length, 3);

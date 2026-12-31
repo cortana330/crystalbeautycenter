@@ -77,15 +77,30 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), `${label} must not use inline scripts`);
   }
 
-  // Fixed OMR 10 is displayed, plus clear consent and confirmation copy.
+  // Fixed OMR 10 is displayed; Arabic uses the official Omani Rial sign with accessible fallback text.
   assert.ok(en.includes("OMR 10"));
-  assert.ok(ar.includes("10 ر.ع."));
-  assert.ok(en.includes("Omani WhatsApp phone"));
-  assert.ok(ar.includes("رقم الواتساب العماني"));
-  assert.ok(en.includes("Omani WhatsApp number only"));
-  assert.ok(ar.includes("رقم واتساب عماني فقط"));
+  assert.ok(ar.includes('class="omr-sprite"'));
+  assert.ok(ar.includes('class="omr-symbol"'));
+  assert.ok(ar.includes('aria-label="10 ريال عماني"'));
+  assert.ok(ar.includes('<use href="#omr-symbol"></use>'));
+  assert.ok(!/ر\.ع\./.test(ar));
+  assert.ok(en.includes('<label for="deposit-phone">Phone Number</label>'));
+  assert.ok(ar.includes('<label for="deposit-phone">رقم الهاتف</label>'));
+  assert.ok(en.includes("Share your WhatsApp number to receive your payment receipt on WhatsApp."));
+  assert.ok(ar.includes("شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب."));
+  assert.ok(!/Omani WhatsApp|WhatsApp phone/i.test(en));
+  assert.ok(!/رقم الواتساب العماني|رقم واتساب عماني فقط/.test(ar));
   assert.ok(!/international number/i.test(en));
   assert.ok(!/رقم دولي/.test(ar));
+  for (const [label, html] of [
+    ["EN", en],
+    ["AR", ar],
+  ]) {
+    const phoneInput = html.match(/<input id="deposit-phone"[^>]*>/)?.[0] || "";
+    assert.ok(phoneInput, `${label} should include the phone input`);
+    assert.ok(phoneInput.includes('dir="ltr"'), `${label} phone input should stay dir=ltr`);
+    assert.ok(!phoneInput.includes("placeholder="), `${label} phone input should not have an example placeholder`);
+  }
   assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email."));
   assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني."));
   assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
@@ -128,14 +143,14 @@ test("deposit client script: localized validation, consent and safe API payload"
 
   for (const expected of [
     "Please enter your full name.",
-    "Please enter your WhatsApp phone number.",
-    "Enter a valid Omani WhatsApp number only (e.g. 7150 0881 or +968 7150 0881).",
+    "Please enter your phone number.",
+    "Please enter a valid phone number.",
     "Please enter a valid email address.",
     "Please agree to receive payment and booking updates via WhatsApp and email.",
     "Please review the highlighted fields below.",
     "يرجى إدخال الاسم الكامل.",
-    "يرجى إدخال رقم الواتساب.",
-    "يرجى إدخال رقم واتساب عماني صحيح فقط (مثل {local} أو {intl}).",
+    "يرجى إدخال رقم الهاتف.",
+    "يرجى إدخال رقم هاتف صحيح.",
     "يرجى إدخال بريد إلكتروني صحيح.",
     "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
     "يرجى مراجعة الحقول المحددة أدناه.",
@@ -143,16 +158,17 @@ test("deposit client script: localized validation, consent and safe API payload"
     assert.ok(js.includes(expected), `deposit.js should include localized message: ${expected}`);
   }
 
-  // Phone examples are isolated as LTR runs so RTL bidi ordering cannot reverse digits or the plus sign.
-  assert.ok(en.includes('placeholder="7150 0881 or +968 7150 0881"'));
-  assert.ok(ar.includes('placeholder="7150 0881 / +968 7150 0881"'));
-  assert.ok(ar.includes('<bdi dir="ltr">8</bdi>'));
-  assert.ok(ar.includes('<bdi dir="ltr">7150 0881</bdi>'));
-  assert.ok(ar.includes('<bdi dir="ltr">+968 7150 0881</bdi>'));
+  // Phone fields stay dir=ltr without example placeholders; no LRM/RLM marks are needed.
+  assert.ok(en.includes('<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required'));
+  assert.ok(ar.includes('<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required'));
   assert.ok(!/[\u200e\u200f]/.test(ar), "Arabic deposit page must not rely on LRM/RLM direction marks");
   assert.ok(!/[\u200e\u200f]/.test(js), "deposit.js must not rely on LRM/RLM direction marks");
+  assert.ok(!/ر\.ع\./.test(js), "deposit.js must not use the legacy Arabic rial abbreviation");
   const css = read("assets/css/deposit.css");
   assert.match(css, /\.deposit-field__hint bdi,[\s\S]*?unicode-bidi:\s*isolate;/);
+  assert.match(css, /\.deposit-steps\s*\{[\s\S]*?grid-auto-rows:\s*1fr;[\s\S]*?align-items:\s*stretch;/);
+  assert.match(css, /\.deposit-step\s*\{[\s\S]*?height:\s*100%;/);
+  assert.match(css, /\.omr-amount\s*\{[\s\S]*?direction:\s*ltr;[\s\S]*?unicode-bidi:\s*isolate;/);
 
   // Payload contains only validated form data; price is never client-supplied.
   const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);

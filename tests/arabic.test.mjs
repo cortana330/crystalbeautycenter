@@ -326,19 +326,23 @@ test(
           for (const expected of [
             "لعميلات ماهفا",
             "المبلغ المطلوب دفعه مقدماً",
-            "10 ر.ع.",
             "كريستال بيوتي سنتر",
             "ماهفا",
             "الاسم الكامل",
-            "رقم الواتساب العماني",
+            "رقم الهاتف",
+            "شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب.",
             "البريد الإلكتروني",
             "أوافق على استلام تحديثات الدفع والحجز",
-            "ادفع مبلغ 10 ر.ع. مقدماً",
+            "ادفع مبلغ 10 مقدماً",
             "استلام العربون لا يؤكد موعدك",
             "بعد التحقق من الدفع",
           ]) {
             assert.ok(depositText.includes(expected), `Arabic deposit page should mention: ${expected}`);
           }
+          assert.ok(!depositText.includes("ر.ع."), "Arabic deposit page must not use the legacy rial abbreviation");
+          assert.ok(await page.locator('.omr-amount[aria-label="10 ريال عماني"]').count() >= 4, "Arabic page should label every OMR 10 amount accessibly");
+          assert.equal(await page.locator(".deposit-amount__value .omr-symbol").count(), 1);
+          assert.equal((await page.locator(".deposit-amount__value .omr-amount__num").textContent()).trim(), "10");
           assert.ok(!depositText.includes("Mahva"));
           assert.ok(!depositText.includes("Crystal Beauty Center"));
           assert.ok(!depositText.includes("Fixed for every service"));
