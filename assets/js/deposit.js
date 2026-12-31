@@ -45,7 +45,7 @@
         emailInvalid: "Please enter a valid email address.",
         consentRequired: "Please agree to receive payment and booking updates via WhatsApp and email.",
         successNotice:
-          "Thank you. If you completed the OMR 10 deposit payment, Crystal Beauty Center will verify it and send payment and booking updates to your WhatsApp number and email. Receiving the deposit does not confirm an appointment — Crystal Beauty Center will contact you to confirm your final appointment.",
+          "Thank you. If you completed the {omr} deposit payment, Crystal Beauty Center will verify it and send payment and booking updates to your WhatsApp number and email. Receiving the deposit does not confirm an appointment — Crystal Beauty Center will contact you to confirm your final appointment.",
         cancelledNotice:
           "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
       };
@@ -56,7 +56,7 @@
     const wrapper = document.createElement("span");
     wrapper.className = "omr-amount";
     wrapper.setAttribute("role", "img");
-    wrapper.setAttribute("aria-label", `${amount} ريال عماني`);
+    wrapper.setAttribute("aria-label", isArabic ? `${amount} ريال عماني` : `${amount} Omani Rials`);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "omr-symbol");
     svg.setAttribute("viewBox", "0 0 922.01 479.53");

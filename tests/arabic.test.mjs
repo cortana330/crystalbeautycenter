@@ -91,7 +91,7 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
     "Bridal beauty",
     "Required deposit",
     "Back to salon",
-    "Pay OMR 10 Deposit",
+    "Pay 10 Deposit",
     "Send your payment receipt",
     "services shown",
     "Fixed for every service",

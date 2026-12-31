@@ -102,7 +102,7 @@ test(
           );
           assert.equal(
             (await page.locator("[data-deposit-pay]").textContent()).trim(),
-            "Pay OMR 10 Deposit"
+            "Pay 10 Deposit"
           );
           assert.equal(await page.locator("form").count(), 1);
           assert.equal(await page.locator("select, textarea").count(), 0);
@@ -125,13 +125,12 @@ test(
           for (const expected of [
             "For Mahva's clients",
             "Required deposit",
-            "OMR 10",
             "Full name",
             "Phone Number",
             "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
             "Email",
             "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
-            "Pay OMR 10 Deposit",
+            "Pay 10 Deposit",
             "Crystal Beauty Center verifies your payment",
             "Receiving the deposit does not confirm your appointment",
             "Crystal Beauty Center contacts you to confirm the final appointment",
@@ -139,6 +138,10 @@ test(
           ]) {
             assert.ok(bodyText.includes(expected), `page should mention: ${expected}`);
           }
+          assert.ok(!bodyText.includes("OMR"), "English deposit page must not use legacy OMR wording");
+          assert.ok(await page.locator('.omr-amount[aria-label="10 Omani Rials"]').count() >= 4, "English page should label every deposit amount accessibly");
+          assert.equal(await page.locator(".deposit-amount__value .omr-symbol").count(), 1);
+          assert.equal((await page.locator(".deposit-amount__value .omr-amount__num").textContent()).trim(), "10");
           for (const removed of [
             "Fixed for every service and branch.",
             "Your branch, service, date and time are arranged directly with Mahva on WhatsApp.",
@@ -324,7 +327,7 @@ test(
           assert.equal(await page.locator("[data-deposit-pay]").isDisabled(), false);
           assert.equal(
             (await page.locator("[data-deposit-pay]").textContent()).trim(),
-            "Pay OMR 10 Deposit"
+            "Pay 10 Deposit"
           );
           assert.equal(await page.locator("[data-deposit-pay]").getAttribute("aria-busy"), null);
           assert.equal(new URL(page.url()).pathname, "/deposit");

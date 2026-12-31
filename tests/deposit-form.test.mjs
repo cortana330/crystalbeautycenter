@@ -77,8 +77,12 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), `${label} must not use inline scripts`);
   }
 
-  // Fixed OMR 10 is displayed; Arabic uses the official Omani Rial sign with accessible fallback text.
-  assert.ok(en.includes("OMR 10"));
+  // Fixed 10 is displayed with the official Omani Rial sign and accessible fallback text in both languages.
+  assert.ok(en.includes('class="omr-sprite"'));
+  assert.ok(en.includes('class="omr-symbol"'));
+  assert.ok(en.includes('aria-label="10 Omani Rials"'));
+  assert.ok(en.includes('<use href="#omr-symbol"></use>'));
+  assert.ok(!en.includes("OMR"), "English deposit page must not use the legacy OMR wording");
   assert.ok(ar.includes('class="omr-sprite"'));
   assert.ok(ar.includes('class="omr-symbol"'));
   assert.ok(ar.includes('aria-label="10 ريال عماني"'));
@@ -167,8 +171,11 @@ test("deposit client script: localized validation, consent and safe API payload"
   const css = read("assets/css/deposit.css");
   assert.match(css, /\.deposit-field__hint bdi,[\s\S]*?unicode-bidi:\s*isolate;/);
   assert.match(css, /\.deposit-steps\s*\{[\s\S]*?grid-auto-rows:\s*1fr;[\s\S]*?align-items:\s*stretch;/);
+  assert.match(css, /\.deposit-steps\s*\{[\s\S]*?margin:\s*26px 0 0;[\s\S]*?padding:\s*22px 0 0;/);
   assert.match(css, /\.deposit-step\s*\{[\s\S]*?height:\s*100%;/);
   assert.match(css, /\.omr-amount\s*\{[\s\S]*?direction:\s*ltr;[\s\S]*?unicode-bidi:\s*isolate;/);
+  assert.ok(js.includes("Omani Rials"), "deposit.js should provide the English accessible amount label");
+  assert.ok(js.includes("{omr}"), "success notices should render the official OMR symbol");
 
   // Payload contains only validated form data; price is never client-supplied.
   const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);
