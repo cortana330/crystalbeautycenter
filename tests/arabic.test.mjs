@@ -148,7 +148,23 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   assert.ok(enDeposit.includes("Receiving the deposit does not confirm your appointment"));
   assert.ok(!enDeposit.includes("Mahva verifies"));
   assert.ok(arDeposit.includes("استلام العربون لا يؤكد موعدك"));
-  assert.ok(arDeposit.includes("بعد التحقق من الدفع"));
+  assert.ok(arDeposit.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
+  assert.ok(arDeposit.includes("ثم ترسل فاتورة PDF وتحديثات الحجز عبر البريد الإلكتروني"));
+  assert.ok(enDeposit.includes("by email only"));
+  assert.ok(arDeposit.includes("عبر البريد الإلكتروني فقط"));
+  for (const oldCopy of [
+    "payment receipt on WhatsApp",
+    "via WhatsApp and email",
+    "via WhatsApp or email",
+    "إيصال الدفع عبر واتساب",
+    "عبر واتساب والبريد الإلكتروني",
+    "عبر واتساب أو البريد الإلكتروني",
+  ]) {
+    assert.ok(
+      !enDeposit.includes(oldCopy) && !arDeposit.includes(oldCopy),
+      `deposit pages must not promise WhatsApp receipts/updates: ${oldCopy}`
+    );
+  }
   for (const html of [enDeposit, arDeposit]) {
     for (const field of ['name="fullName"', 'name="phone"', 'name="email"', 'name="consent"']) {
       assert.ok(html.includes(field), `deposit page should include ${field}`);
@@ -330,15 +346,21 @@ test(
             "ماهفا",
             "الاسم الكامل",
             "رقم الهاتف",
-            "شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب.",
+            "قد نتواصل معك عبر واتساب بخصوص حجزك.",
             "البريد الإلكتروني",
-            "أوافق على استلام تحديثات الدفع والحجز",
+            "ستُرسل فاتورة PDF وإيصال الدفع وتحديثات الحجز إلى هذا البريد الإلكتروني.",
+            "أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر البريد الإلكتروني فقط.",
             "ادفع مبلغ 10 مقدماً",
             "استلام العربون لا يؤكد موعدك",
-            "بعد التحقق من الدفع",
+            "تتحقق كريستال بيوتي سنتر من الدفع",
+            "ثم ترسل فاتورة PDF وتحديثات الحجز عبر البريد الإلكتروني",
           ]) {
             assert.ok(depositText.includes(expected), `Arabic deposit page should mention: ${expected}`);
           }
+          assert.ok(
+            !/شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع|عبر واتساب والبريد الإلكتروني|عبر واتساب أو البريد الإلكتروني/.test(depositText),
+            "Arabic deposit page must not promise WhatsApp receipts or WhatsApp/email updates"
+          );
           assert.ok(!depositText.includes("ر.ع."), "Arabic deposit page must not use the legacy rial abbreviation");
           assert.ok(await page.locator('.omr-amount[aria-label="10 ريال عماني"]').count() >= 4, "Arabic page should label every OMR 10 amount accessibly");
           assert.equal(await page.locator(".deposit-amount__value .omr-symbol").count(), 1);
@@ -369,7 +391,9 @@ test(
           await arNotice.waitFor({ state: "visible" });
           const arSuccess = (await arNotice.textContent()).trim();
           assert.match(arSuccess, /كريستال بيوتي سنتر/);
-          assert.match(arSuccess, /واتساب/);
+          assert.match(arSuccess, /البريد الإلكتروني/);
+          assert.match(arSuccess, /فاتورة PDF/);
+          assert.ok(!/واتساب/.test(arSuccess), "Arabic success notice must be email-only");
           assert.ok(!/[A-Za-z]{4,}/.test(arSuccess), `Arabic success notice must not contain English prose: ${arSuccess}`);
           assert.ok(!/Mahva|Crystal Beauty Center/.test(arSuccess));
 
@@ -454,7 +478,8 @@ test(
           await page.locator("[data-deposit-notice]").waitFor({ state: "visible" });
           const returnedNotice = (await page.locator("[data-deposit-notice]").textContent()).trim();
           assert.match(returnedNotice, /كريستال بيوتي سنتر/);
-          assert.match(returnedNotice, /واتساب/);
+          assert.match(returnedNotice, /البريد الإلكتروني/);
+          assert.ok(!/واتساب/.test(returnedNotice), "returned notice must not mention WhatsApp updates");
           assert.ok(!/[A-Za-z]{4,}/.test(returnedNotice));
           await page.goto(`${app.url}${cancelReturn.pathname}${cancelReturn.search}`, { waitUntil: "load" });
           const returnedCancel = (await page.locator("[data-deposit-notice]").textContent()).trim();

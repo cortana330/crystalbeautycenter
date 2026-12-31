@@ -127,9 +127,10 @@ test(
             "Required deposit",
             "Full name",
             "Phone Number",
-            "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
+            "We may contact you on WhatsApp about your booking.",
             "Email",
-            "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
+            "Your PDF invoice/receipt and booking updates will be sent to this email.",
+            "I agree to receive payment and booking updates from Crystal Beauty Center by email only.",
             "Pay 10 Deposit",
             "Crystal Beauty Center verifies your payment",
             "Receiving the deposit does not confirm your appointment",
@@ -148,6 +149,9 @@ test(
             "Mahva verifies the payment",
             "Send your payment receipt to Mahva on WhatsApp",
             "Send receipt on WhatsApp",
+            "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
+            "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
+            "sends updates via WhatsApp or email.",
           ]) {
             assert.ok(!bodyText.includes(removed), `page must not mention: ${removed}`);
           }
@@ -187,7 +191,10 @@ test(
           await notice.waitFor({ state: "visible" });
           const successText = (await notice.textContent()).trim();
           assert.match(successText, /payment and booking updates/i);
+          assert.match(successText, /PDF invoice/i);
+          assert.match(successText, /email address/i);
           assert.match(successText, /Receiving the deposit does not confirm an appointment/i);
+          assert.ok(!/WhatsApp|واتساب/i.test(successText), `success notice must be email-only: ${successText}`);
           assert.ok(
             !/successful|payment (?:was |has been )?(?:received|confirmed|verified)/i.test(successText),
             `success return notice must not claim payment is verified: ${successText}`
@@ -242,7 +249,7 @@ test(
           assert.equal(await page.locator("#deposit-name").getAttribute("aria-invalid"), "true");
           assert.equal(await page.locator("#deposit-name").evaluate((node) => node === document.activeElement), true);
           assert.equal((await page.locator("#deposit-name-error").textContent()).trim(), "Please enter your full name.");
-          assert.equal((await page.locator("#deposit-consent-error").textContent()).trim(), "Please agree to receive payment and booking updates via WhatsApp and email.");
+          assert.equal((await page.locator("#deposit-consent-error").textContent()).trim(), "Please agree to receive payment and booking updates by email only.");
           await page.waitForTimeout(100);
           assert.equal(mock.requests.length, 0, "invalid form must not create a session");
 

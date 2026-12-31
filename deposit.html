@@ -86,20 +86,21 @@
             <div class="deposit-field">
               <label for="deposit-phone">Phone Number</label>
               <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
-              <p class="deposit-field__hint" id="deposit-phone-hint">Share your WhatsApp number to receive your payment receipt on WhatsApp.</p>
+              <p class="deposit-field__hint" id="deposit-phone-hint">We may contact you on WhatsApp about your booking.</p>
               <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
             </div>
 
             <div class="deposit-field deposit-field--wide">
               <label for="deposit-email">Email</label>
-              <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
+              <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-hint deposit-email-error">
+              <p class="deposit-field__hint" id="deposit-email-hint">Your PDF invoice/receipt and booking updates will be sent to this email.</p>
               <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
             </div>
           </div>
 
           <div class="deposit-consent">
             <input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">
-            <label for="deposit-consent">I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.</label>
+            <label for="deposit-consent">I agree to receive payment and booking updates from Crystal Beauty Center by email only.</label>
           </div>
           <p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden></p>
 
@@ -130,7 +131,7 @@
             </span>
             <div class="deposit-step__copy">
               <span class="deposit-step__title">Payment verification</span>
-              <span class="deposit-step__text">Crystal Beauty Center verifies your payment, then sends updates via WhatsApp or email.</span>
+              <span class="deposit-step__text">Crystal Beauty Center verifies your payment, then sends your PDF invoice and booking updates by email.</span>
             </div>
           </li>
           <li class="deposit-step">

@@ -147,7 +147,7 @@ function buildSalonEmail(booking) {
     `WhatsApp phone: ${customer.phone}`,
     `Email: ${customer.email}`,
     `Preferred language: ${languageLabel}`,
-    `Consent to WhatsApp and email updates: ${booking.consent ? "Yes" : "No"}`,
+    `Consent to payment and booking updates by email: ${booking.consent ? "Yes" : "No"}`,
     `Thawani session: ${booking.sessionId || "-"}`,
     "",
     `The customer was told that paying the OMR 10 deposit does not confirm an appointment. Contact the customer to arrange and confirm the final appointment. ${SALON_MANUAL_WHATSAPP} remains the manual confirmation number on the website.`,
@@ -169,7 +169,7 @@ Customer name: ${escapeHtml(customer.fullName)}<br>
 WhatsApp phone: <span dir="ltr">${escapeHtml(customer.phone)}</span><br>
 Email: ${escapeHtml(customer.email)}<br>
 Preferred language: ${escapeHtml(languageLabel)}<br>
-Consent to WhatsApp and email updates: ${booking.consent ? "Yes" : "No"}<br>
+Consent to payment and booking updates by email: ${booking.consent ? "Yes" : "No"}<br>
 Thawani session: <span dir="ltr">${escapeHtml(booking.sessionId || "-")}</span>`,
       `The customer was told that paying the OMR 10 deposit does not confirm an appointment. Contact the customer to arrange and confirm the final appointment. <span dir="ltr">${SALON_MANUAL_WHATSAPP}</span> remains the manual confirmation number on the website.`,
     ],

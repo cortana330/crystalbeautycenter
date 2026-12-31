@@ -87,20 +87,21 @@
             <div class="deposit-field">
               <label for="deposit-phone">رقم الهاتف</label>
               <input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required aria-describedby="deposit-phone-hint deposit-phone-error">
-              <p class="deposit-field__hint" id="deposit-phone-hint">شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب.</p>
+              <p class="deposit-field__hint" id="deposit-phone-hint">قد نتواصل معك عبر واتساب بخصوص حجزك.</p>
               <p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden></p>
             </div>
 
             <div class="deposit-field deposit-field--wide">
               <label for="deposit-email">البريد الإلكتروني</label>
-              <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-error">
+              <input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" required aria-describedby="deposit-email-hint deposit-email-error">
+              <p class="deposit-field__hint" id="deposit-email-hint">ستُرسل فاتورة PDF وإيصال الدفع وتحديثات الحجز إلى هذا البريد الإلكتروني.</p>
               <p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden></p>
             </div>
           </div>
 
           <div class="deposit-consent">
             <input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">
-            <label for="deposit-consent">أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني.</label>
+            <label for="deposit-consent">أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر البريد الإلكتروني فقط.</label>
           </div>
           <p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden></p>
 
@@ -131,7 +132,7 @@
             </span>
             <div class="deposit-step__copy">
               <span class="deposit-step__title">التحقق من الدفع</span>
-              <span class="deposit-step__text">تتحقق كريستال بيوتي سنتر من الدفع وترسل تحديثات الدفع والحجز عبر واتساب أو البريد الإلكتروني بعد التحقق من الدفع.</span>
+              <span class="deposit-step__text">تتحقق كريستال بيوتي سنتر من الدفع، ثم ترسل فاتورة PDF وتحديثات الحجز عبر البريد الإلكتروني.</span>
             </div>
           </li>
           <li class="deposit-step">
@@ -143,7 +144,7 @@
             </span>
             <div class="deposit-step__copy">
               <span class="deposit-step__title">الموعد النهائي</span>
-              <span class="deposit-step__text">تؤكّد كريستال بيوتي سنتر الموعد النهائي معك عبر واتساب أو البريد الإلكتروني. استلام العربون لا يؤكد موعدك.</span>
+              <span class="deposit-step__text">تتواصل معك كريستال بيوتي سنتر لتأكيد الموعد النهائي. استلام العربون لا يؤكد موعدك.</span>
             </div>
           </li>
         </ol>

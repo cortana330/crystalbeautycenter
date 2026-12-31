@@ -97,7 +97,7 @@ test("salon email: operational English notification with customer details", () =
     "+96871500881",
     "aisha@example.com",
     "Arabic (ar)",
-    "Consent to WhatsApp and email updates: Yes",
+    "Consent to payment and booking updates by email: Yes",
     "sess_verified_123",
     "+968 9667 8580",
     "invoice and payment receipt (PDF) is attached",
@@ -106,6 +106,7 @@ test("salon email: operational English notification with customer details", () =
     assert.ok(mail.text.includes(expected), `salon text should include: ${expected}`);
   }
   assert.ok(!mail.text.includes("not a payment receipt"));
+  assert.ok(!mail.text.includes("Consent to WhatsApp and email updates"));
   assert.match(mail.html, /<html lang="en" dir="ltr">/);
   assert.ok(mail.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(!mail.html.includes("Aisha <Al>"));

@@ -27,7 +27,8 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
       /<form class="deposit-form" data-deposit-form novalidate>/,
       /<input id="deposit-name" name="fullName" type="text" autocomplete="name" maxlength="100" required aria-describedby="deposit-name-error">/,
       /<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32"[^>]* required aria-describedby="deposit-phone-hint deposit-phone-error">/,
-      /<input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254"[^>]* required aria-describedby="deposit-email-error">/,
+      /<input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254"[^>]* required aria-describedby="deposit-email-hint deposit-email-error">/,
+      /<p class="deposit-field__hint" id="deposit-email-hint">/,
       /<input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">/,
       /<label for="deposit-name">/,
       /<label for="deposit-phone">/,
@@ -90,8 +91,10 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   assert.ok(!/ر\.ع\./.test(ar));
   assert.ok(en.includes('<label for="deposit-phone">Phone Number</label>'));
   assert.ok(ar.includes('<label for="deposit-phone">رقم الهاتف</label>'));
-  assert.ok(en.includes("Share your WhatsApp number to receive your payment receipt on WhatsApp."));
-  assert.ok(ar.includes("شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب."));
+  assert.ok(en.includes("We may contact you on WhatsApp about your booking."));
+  assert.ok(ar.includes("قد نتواصل معك عبر واتساب بخصوص حجزك."));
+  assert.ok(en.includes("Your PDF invoice/receipt and booking updates will be sent to this email."));
+  assert.ok(ar.includes("ستُرسل فاتورة PDF وإيصال الدفع وتحديثات الحجز إلى هذا البريد الإلكتروني."));
   assert.ok(!/Omani WhatsApp|WhatsApp phone/i.test(en));
   assert.ok(!/رقم الواتساب العماني|رقم واتساب عماني فقط/.test(ar));
   assert.ok(!/international number/i.test(en));
@@ -105,17 +108,27 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
     assert.ok(phoneInput.includes('dir="ltr"'), `${label} phone input should stay dir=ltr`);
     assert.ok(!phoneInput.includes("placeholder="), `${label} phone input should not have an example placeholder`);
   }
-  assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email."));
-  assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر واتساب والبريد الإلكتروني."));
+  assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center by email only."));
+  assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر البريد الإلكتروني فقط."));
   assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
   assert.ok(ar.includes("استلام العربون لا يؤكد موعدك"));
   assert.ok(en.includes("Crystal Beauty Center verifies your payment"));
   assert.ok(ar.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
-  assert.ok(ar.includes("بعد التحقق من الدفع"));
-  assert.ok(en.includes("sends updates via WhatsApp or email"));
-  assert.ok(ar.includes("ترسل تحديثات الدفع والحجز عبر واتساب أو البريد الإلكتروني"));
+  assert.ok(en.includes("then sends your PDF invoice and booking updates by email"));
+  assert.ok(ar.includes("ثم ترسل فاتورة PDF وتحديثات الحجز عبر البريد الإلكتروني"));
   assert.ok(en.includes("Crystal Beauty Center contacts you to confirm the final appointment"));
-  assert.ok(ar.includes("تؤكّد كريستال بيوتي سنتر الموعد النهائي"));
+  assert.ok(ar.includes("تتواصل معك كريستال بيوتي سنتر لتأكيد الموعد النهائي"));
+  // Email-only updates: no old WhatsApp receipt/update promises remain on either deposit page.
+  for (const removed of [
+    "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
+    "via WhatsApp and email",
+    "sends updates via WhatsApp or email",
+    "شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع عبر واتساب.",
+    "عبر واتساب والبريد الإلكتروني",
+    "عبر واتساب أو البريد الإلكتروني",
+  ]) {
+    assert.ok(!en.includes(removed) && !ar.includes(removed), `deposit pages must not promise: ${removed}`);
+  }
   assert.ok(!/payment (?:was |has been )?(?:received|confirmed|verified)/i.test(en));
   assert.ok(!en.includes("Mahva verifies"));
   assert.ok(!ar.includes("Mahva"));
@@ -150,17 +163,26 @@ test("deposit client script: localized validation, consent and safe API payload"
     "Please enter your phone number.",
     "Please enter a valid phone number.",
     "Please enter a valid email address.",
-    "Please agree to receive payment and booking updates via WhatsApp and email.",
+    "Please agree to receive payment and booking updates by email only.",
     "Please review the highlighted fields below.",
     "يرجى إدخال الاسم الكامل.",
     "يرجى إدخال رقم الهاتف.",
     "يرجى إدخال رقم هاتف صحيح.",
     "يرجى إدخال بريد إلكتروني صحيح.",
-    "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
+    "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر البريد الإلكتروني فقط.",
     "يرجى مراجعة الحقول المحددة أدناه.",
   ]) {
     assert.ok(js.includes(expected), `deposit.js should include localized message: ${expected}`);
   }
+  for (const removed of [
+    "WhatsApp number and email",
+    "updates via WhatsApp and email",
+    "واتساب والبريد الإلكتروني",
+  ]) {
+    assert.ok(!js.includes(removed), `deposit.js must not promise: ${removed}`);
+  }
+  assert.ok(js.includes("send your PDF invoice/receipt and all payment and booking updates to your email address"));
+  assert.ok(js.includes("ستتحقق كريستال بيوتي سنتر من الدفع وترسل فاتورة PDF وتحديثات الدفع والحجز إلى بريدك الإلكتروني"));
 
   // Phone fields stay dir=ltr without example placeholders; no LRM/RLM marks are needed.
   assert.ok(en.includes('<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" dir="ltr" required'));

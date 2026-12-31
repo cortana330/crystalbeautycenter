@@ -26,9 +26,9 @@
         phoneInvalid: "يرجى إدخال رقم هاتف صحيح.",
         emailRequired: "يرجى إدخال البريد الإلكتروني.",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
-        consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر واتساب والبريد الإلكتروني.",
+        consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر البريد الإلكتروني فقط.",
         successNotice:
-          "شكراً لكِ. إذا أكملتِ دفع العربون البالغ {omr}، ستتحقق كريستال بيوتي سنتر من الدفع وترسل تحديثات الدفع والحجز إلى رقم واتساب وبريدك الإلكتروني. استلام العربون لا يؤكد الموعد — ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
+          "شكراً لكِ. إذا أكملتِ دفع العربون البالغ {omr}، ستتحقق كريستال بيوتي سنتر من الدفع وترسل فاتورة PDF وتحديثات الدفع والحجز إلى بريدك الإلكتروني. استلام العربون لا يؤكد الموعد — ستتواصل معك كريستال بيوتي سنتر لتأكيد موعدك النهائي.",
         cancelledNotice:
           "تم إلغاء الدفع ولم يتم خصم أي مبلغ عبر هذه الصفحة. يمكنك المحاولة مرة أخرى متى شئتِ.",
       }
@@ -43,9 +43,9 @@
         phoneInvalid: "Please enter a valid phone number.",
         emailRequired: "Please enter your email address.",
         emailInvalid: "Please enter a valid email address.",
-        consentRequired: "Please agree to receive payment and booking updates via WhatsApp and email.",
+        consentRequired: "Please agree to receive payment and booking updates by email only.",
         successNotice:
-          "Thank you. If you completed the {omr} deposit payment, Crystal Beauty Center will verify it and send payment and booking updates to your WhatsApp number and email. Receiving the deposit does not confirm an appointment — Crystal Beauty Center will contact you to confirm your final appointment.",
+          "Thank you. If you completed the {omr} deposit payment, Crystal Beauty Center will verify it and send your PDF invoice/receipt and all payment and booking updates to your email address. Receiving the deposit does not confirm an appointment — Crystal Beauty Center will contact you to confirm your final appointment.",
         cancelledNotice:
           "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
       };
