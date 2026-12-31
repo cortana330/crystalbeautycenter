@@ -2122,3 +2122,111 @@ h3 {
     animation: none;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Legal pages (Privacy Policy)
+   -------------------------------------------------------------------------- */
+
+.legal-page {
+  background: var(--ivory);
+}
+
+.legal-main {
+  padding-top: var(--header-h);
+}
+
+.legal-shell {
+  max-width: 880px;
+  padding-block: clamp(56px, 8vw, 104px) clamp(72px, 9vw, 120px);
+}
+
+.legal-header {
+  padding-bottom: clamp(28px, 4vw, 44px);
+  border-bottom: 1px solid var(--line);
+}
+
+.legal-header h1 {
+  margin-bottom: 18px;
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  line-height: 1.05;
+}
+
+.legal-intro {
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+.legal-meta {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.legal-section {
+  padding-top: clamp(30px, 4vw, 44px);
+}
+
+.legal-section h2 {
+  margin-bottom: 14px;
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.legal-section p,
+.legal-section li {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
+.legal-section p + p {
+  margin-top: 12px;
+}
+
+.legal-section ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+
+.legal-section li::marker {
+  color: var(--blue);
+}
+
+.legal-section strong {
+  color: var(--navy-deep);
+  font-weight: 500;
+}
+
+.legal-section a,
+.footer-bottom a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s var(--ease);
+}
+
+.legal-section a:hover,
+.footer-bottom a:hover {
+  color: var(--navy);
+}
+
+.legal-section p a,
+.legal-section li a {
+  overflow-wrap: anywhere;
+}
+
+#data-deletion {
+  margin-top: clamp(30px, 4vw, 44px);
+  padding: clamp(22px, 3vw, 32px);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--blue);
+}

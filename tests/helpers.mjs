@@ -454,6 +454,8 @@ export async function startAppServer() {
     ["/deposit", "deposit.html"],
     ["/ar", "ar.html"],
     ["/ar/deposit", "ar/deposit.html"],
+    ["/privacy", "privacy.html"],
+    ["/ar/privacy", "ar/privacy.html"],
     ["/404", "404.html"],
   ]);
 

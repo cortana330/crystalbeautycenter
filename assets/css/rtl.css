@@ -579,3 +579,18 @@ html[dir="rtl"] .deposit-fineprint {
     grid-template-columns: 84px minmax(0, 1fr);
   }
 }
+
+/* Legal pages */
+html[dir="rtl"] .legal-meta,
+html[dir="rtl"] .legal-section h2 {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[dir="rtl"] .legal-section h2 {
+  line-height: 1.4;
+}
+
+html[dir="rtl"] .legal-section strong {
+  font-weight: 600;
+}
