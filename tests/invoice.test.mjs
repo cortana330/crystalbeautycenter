@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { PDFDocument, PDFDict, PDFName, PDFRawStream } from "pdf-lib";
 import {
+  COMMERCIAL_REGISTRATION_NUMBER,
   FOOTER_NOTE,
   INVOICE_TITLE,
   OMR_SYMBOL_PATH,
+  VAT_REGISTRATION_NUMBER,
   buildInvoiceModel,
   buildInvoicePdf,
   formatMuscatDate,
@@ -258,6 +260,10 @@ test("generates a valid one-page A4 English invoice with brand fonts, logo and v
   assert.equal(invoice.model.paymentMethod, "Thawani Pay");
   assert.equal(invoice.model.totalLabel, "10.000");
   assert.equal(invoice.model.currency, "OMR");
+  assert.equal(invoice.model.commercialRegistration, "1806343");
+  assert.equal(invoice.model.vatRegistration, "OM1100044303");
+  assert.equal(COMMERCIAL_REGISTRATION_NUMBER, "1806343");
+  assert.equal(VAT_REGISTRATION_NUMBER, "OM1100044303");
   assert.ok(OMR_SYMBOL_PATH.startsWith("M922.01,236.09"), "official Omani Rial vector path");
 
   const text = await extractPdfText(bytes);
@@ -302,6 +308,7 @@ test("generates a valid one-page A4 English invoice with brand fonts, logo and v
     "crystalbeautycenter.com",
     "info@crystalbeautycenter.com",
     "WhatsApp +968 9667 8580",
+    "CR No. 1806343 · VAT No. OM1100044303",
     FOOTER_NOTE,
   ]) {
     assert.ok(text.includes(expected), `PDF text should include: ${expected}`);
@@ -309,7 +316,10 @@ test("generates a valid one-page A4 English invoice with brand fonts, logo and v
   assert.ok(!/OMR/i.test(text), 'visible "OMR" text must be replaced by the official symbol');
   assert.ok(!text.includes(booking.sessionId), "internal session tokens must not appear");
   assert.ok(!text.includes("sess_"), "internal session identifiers must not appear");
-  assert.ok(!/VAT|CR No|Commercial Registration/i.test(text), "must not invent tax/CR details");
+  assert.ok(
+    !/VAT\s+(?:amount|5%|15%)|Commercial Registration/i.test(text),
+    "must not invent extra tax/CR details beyond the verified numbers"
+  );
   assertCurrencySymbolVector(bytes);
 });
 
@@ -333,6 +343,8 @@ test("generates a one-page right-to-left Arabic invoice with Arabic labels, Arab
   assert.equal(invoice.model.language, "ar");
   assert.equal(invoice.model.issueDate, "31 ديسمبر 2026، 12:12");
   assert.equal(invoice.model.totalLabel, "10.000");
+  assert.equal(invoice.model.commercialRegistration, "1806343");
+  assert.equal(invoice.model.vatRegistration, "OM1100044303");
 
   const { pdf, page, images, baseFonts } = await inspectPdf(bytes);
   assert.equal(pdf.getPageCount(), 1);
@@ -388,6 +400,9 @@ test("generates a one-page right-to-left Arabic invoice with Arabic labels, Arab
     "crystalbeautycenter.com",
     "info@crystalbeautycenter.com",
     "+968 9667 8580",
+    "السجل التجاري: 1806343",
+    "الرقم الضريبي: OM1100044303",
+    "السجل التجاري: 1806343 · الرقم الضريبي: OM1100044303",
   ]) {
     assert.ok(text.includes(expected), `Arabic PDF text should include: ${expected}`);
   }

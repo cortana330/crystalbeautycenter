@@ -35,6 +35,8 @@ const BRAND_NAME_AR = "كريستال بيوتي سنتر";
 const BRAND_WEBSITE = "crystalbeautycenter.com";
 const BRAND_EMAIL = "info@crystalbeautycenter.com";
 const BRAND_WHATSAPP = "+968 9667 8580";
+const COMMERCIAL_REGISTRATION_NUMBER = "1806343";
+const VAT_REGISTRATION_NUMBER = "OM1100044303";
 
 const FOOTER_NOTE =
   "This document is an advance booking deposit invoice and payment receipt. It is not a tax invoice.";
@@ -75,7 +77,8 @@ function drawRtlSegments(page, segments, { rightX, y, size, color = COLORS.ink, 
     const segment = segments[index];
     const text = typeof segment === "string" ? segment : segment.text;
     const segSize = typeof segment === "string" ? size : segment.size || size;
-    const prepared = prepareText(text, "body", ctx);
+    const role = typeof segment === "string" ? "body" : segment.role || "body";
+    const prepared = prepareText(text, role, ctx);
     const width = measurePrepared(prepared, segSize);
     drawPrepared(page, prepared, {
       x: cursor,
@@ -157,6 +160,8 @@ const COPY = {
         lines: [BRAND_WEBSITE, BRAND_EMAIL, `WhatsApp ${BRAND_WHATSAPP}`],
       },
     ],
+    crNumberLabel: "CR No.",
+    vatNumberLabel: "VAT No.",
     finePrint: FOOTER_NOTE,
   },
   ar: {
@@ -208,6 +213,8 @@ const COPY = {
       },
     ],
     phoneLabel: "هاتف",
+    crNumberLabel: "السجل التجاري:",
+    vatNumberLabel: "الرقم الضريبي:",
     finePrint: FOOTER_NOTE_AR,
   },
 };
@@ -370,6 +377,8 @@ function buildInvoiceModel(booking) {
     totalLabel: amountValue,
     currency: "OMR",
     currencySymbol: "OMR_VECTOR",
+    commercialRegistration: COMMERCIAL_REGISTRATION_NUMBER,
+    vatRegistration: VAT_REGISTRATION_NUMBER,
     paymentStatus: "PAID",
     paymentMethod: "Thawani Pay",
     note: COPY.en.noticeBody,
@@ -1088,6 +1097,30 @@ async function drawInvoicePage(pdfDoc, model) {
     }
   }
 
+  // Verified legal registration numbers sit quietly between the branch
+  // columns and the non-tax-invoice note, never in a separate block.
+  if (rtl) {
+    drawRtlSegments(
+      page,
+      [
+        { text: copy.crNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
+        { text: model.commercialRegistration, role: "body", size: 7.6, color: COLORS.navy },
+        { text: "·", role: "body", size: 7.6, color: COLORS.muted },
+        { text: copy.vatNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
+        { text: model.vatRegistration, role: "body", size: 7.6, color: COLORS.navy },
+      ],
+      { rightX: RIGHT, y: 96, size: 7.6, color: COLORS.navy, gap: 3.2 },
+      ctx
+    );
+  } else {
+    drawText(
+      page,
+      `${copy.crNumberLabel} ${model.commercialRegistration} · ${copy.vatNumberLabel} ${model.vatRegistration}`,
+      { x: LEFT, y: 96, size: 7.0, color: COLORS.navy, role: "strong", align: "left" },
+      ctx
+    );
+  }
+
   drawFittedText(
     page,
     copy.finePrint,
@@ -1163,8 +1196,10 @@ export {
   BRAND_NAME,
   BRAND_WEBSITE,
   BRAND_WHATSAPP,
+  COMMERCIAL_REGISTRATION_NUMBER,
   INVOICE_TITLE,
   OMR_SYMBOL_PATH,
+  VAT_REGISTRATION_NUMBER,
   InvoiceError,
   buildInvoiceModel,
   buildInvoicePdf,
