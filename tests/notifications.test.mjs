@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   NOTIFICATION_CHANNELS,
   buildCustomerEmail,
@@ -116,6 +117,63 @@ test("salon email: operational English notification with customer details and no
   assert.ok(mail.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(!mail.html.includes("Aisha <Al>"));
   assert.ok(!mail.text.includes("appointment is confirmed"));
+});
+
+test("payment email HTML uses branded assets, official OMR symbol and localized structure", () => {
+  const en = buildCustomerEmail(makeBooking());
+  const ar = buildCustomerEmail(makeBooking({ language: "ar" }));
+  const salon = buildSalonEmail(makeBooking({ language: "ar" }));
+  const logoUrl = "https://crystalbeautycenter.com/assets/images/logo.png";
+  const symbolUrl = "https://crystalbeautycenter.com/assets/images/omr-symbol.png";
+
+  for (const [label, mail, lang, dir, alt] of [
+    ["EN customer", en, "en", "ltr", "OMR"],
+    ["AR customer", ar, "ar", "rtl", "ريال عماني"],
+    ["salon", salon, "en", "ltr", "OMR"],
+  ]) {
+    assert.ok(mail.html.startsWith("<!DOCTYPE html>"), `${label} should start with doctype`);
+    assert.ok(mail.html.endsWith("</html>"), `${label} should close html`);
+    assert.ok(mail.html.includes(`<html lang="${lang}" dir="${dir}">`), `${label} lang/dir`);
+    assert.ok(mail.html.includes(`src="${logoUrl}"`), `${label} logo URL`);
+    assert.ok(mail.html.includes('alt="Crystal Beauty Center"'), `${label} logo alt`);
+    assert.ok(mail.html.includes(`src="${symbolUrl}"`), `${label} OMR PNG URL`);
+    assert.ok(mail.html.includes(`alt="${alt}"`), `${label} OMR symbol alt`);
+    assert.ok(mail.html.includes(REFERENCE), `${label} reference`);
+    assert.ok(mail.html.includes('href="https://wa.me/96896678580"'), `${label} WhatsApp link`);
+    assert.ok(mail.html.includes("+968 9667 8580"), `${label} WhatsApp display number`);
+    assert.ok(mail.html.includes('max-width:600px'), `${label} should use ~600px card`);
+    assert.ok(mail.html.includes('role="presentation"'), `${label} should use table email layout`);
+    assert.ok(mail.html.includes("@media only screen and (max-width: 620px)"), `${label} mobile styles`);
+    assert.ok(!mail.html.includes("OMR 10"), `${label} HTML should not use plain OMR 10`);
+    assert.ok(!mail.html.includes("10 ريال عماني"), `${label} HTML should not use plain Arabic amount`);
+  }
+
+  assert.ok(en.html.includes("Payment received"));
+  assert.ok(ar.html.includes("تم استلام الدفع"));
+  assert.ok(ar.html.includes('dir="ltr"'));
+  assert.ok(
+    ar.html.includes(
+      `<span dir="ltr" style="direction:ltr;unicode-bidi:isolate;white-space:nowrap;">${REFERENCE}</span>`
+    )
+  );
+  assert.ok(ar.html.includes('alt="ريال عماني"'));
+  assert.ok(en.html.includes('alt="OMR"'));
+  assert.ok(salon.html.includes("NOT CONFIRMED"));
+  for (const expected of [
+    REFERENCE,
+    "Aisha &lt;Al&gt; &amp; Balushi",
+    "Arabic (ar)",
+    "+96871500881",
+    "aisha@example.com",
+    "sess_verified_123",
+  ]) {
+    assert.ok(salon.html.includes(expected), `salon HTML should include: ${expected}`);
+  }
+
+  const png = readFileSync(new URL("../assets/images/omr-symbol.png", import.meta.url));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png[25], 6, "OMR PNG should be RGBA with transparency");
+  assert.ok(png.readUInt32BE(16) > 0 && png.readUInt32BE(20) > 0);
 });
 
 test("notification channels are email-only and configuration requires complete email envs", async () => {
