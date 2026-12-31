@@ -314,6 +314,11 @@ test("generates a valid one-page A4 English invoice with brand fonts, logo and v
     assert.ok(text.includes(expected), `PDF text should include: ${expected}`);
   }
   assert.ok(!/OMR/i.test(text), 'visible "OMR" text must be replaced by the official symbol');
+  assert.equal(
+    text.split("CR No. 1806343 · VAT No. OM1100044303").length - 1,
+    1,
+    "CR/VAT line must appear exactly once (header, not footer)"
+  );
   assert.ok(!text.includes(booking.sessionId), "internal session tokens must not appear");
   assert.ok(!text.includes("sess_"), "internal session identifiers must not appear");
   assert.ok(
@@ -408,6 +413,11 @@ test("generates a one-page right-to-left Arabic invoice with Arabic labels, Arab
   }
   assert.ok(text.includes("هذا المبلغ عربون حجز مقدم"), "Arabic appointment notice must be present");
   assert.ok(text.includes("وليست فاتورة ضريبية"), "Arabic non-tax-invoice note must be present");
+  assert.equal(
+    text.split("السجل التجاري: 1806343 · الرقم الضريبي: OM1100044303").length - 1,
+    1,
+    "Arabic CR/VAT line must appear exactly once (header, not footer)"
+  );
   assert.ok(!/OMR/i.test(text), 'visible "OMR" text must be replaced by the official symbol');
   assert.ok(!text.includes("PAYMENT RECEIPT"), "Arabic invoice must not show English invoice headings");
   assert.ok(!text.includes("BILL TO"), "Arabic invoice must not show English bill-to label");

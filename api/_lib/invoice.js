@@ -692,6 +692,30 @@ async function drawInvoicePage(pdfDoc, model) {
     height: logoHeight,
   });
 
+  // Verified legal registration numbers sit directly below the logo mark,
+  // aligned to the same side as the logo, and never in the footer.
+  if (rtl) {
+    drawRtlSegments(
+      page,
+      [
+        { text: copy.crNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
+        { text: model.commercialRegistration, role: "body", size: 7.6, color: COLORS.navy },
+        { text: "·", role: "body", size: 7.6, color: COLORS.muted },
+        { text: copy.vatNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
+        { text: model.vatRegistration, role: "body", size: 7.6, color: COLORS.navy },
+      ],
+      { rightX: RIGHT, y: 741, size: 7.6, color: COLORS.navy, gap: 3.2 },
+      ctx
+    );
+  } else {
+    drawText(
+      page,
+      `${copy.crNumberLabel} ${model.commercialRegistration} · ${copy.vatNumberLabel} ${model.vatRegistration}`,
+      { x: LEFT, y: 741, size: 7.0, color: COLORS.navy, role: "strong", align: "left" },
+      ctx
+    );
+  }
+
   const headerTextX = rtl ? LEFT : RIGHT;
   const headerAlign = rtl ? "left" : "right";
   drawText(
@@ -707,7 +731,7 @@ async function drawInvoicePage(pdfDoc, model) {
     ctx
   );
 
-  const headerRuleY = 738;
+  const headerRuleY = 727;
   drawLine(page, LEFT, headerRuleY, RIGHT, headerRuleY, COLORS.gold, 0.8, 0.9);
 
   // --- Title --------------------------------------------------------------
@@ -718,7 +742,7 @@ async function drawInvoicePage(pdfDoc, model) {
   }
   drawPrepared(page, titlePrepared, {
     x: startX,
-    y: 704,
+    y: 698,
     size: titleSize,
     color: COLORS.navy,
     align,
@@ -726,7 +750,7 @@ async function drawInvoicePage(pdfDoc, model) {
   drawText(
     page,
     copy.issuedBy,
-    { x: startX, y: 687, size: rtl ? 8.8 : 8.5, color: COLORS.muted, role: "body", align },
+    { x: startX, y: 681, size: rtl ? 8.8 : 8.5, color: COLORS.muted, role: "body", align },
     ctx
   );
 
@@ -1095,30 +1119,6 @@ async function drawInvoicePage(pdfDoc, model) {
         );
       }
     }
-  }
-
-  // Verified legal registration numbers sit quietly between the branch
-  // columns and the non-tax-invoice note, never in a separate block.
-  if (rtl) {
-    drawRtlSegments(
-      page,
-      [
-        { text: copy.crNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
-        { text: model.commercialRegistration, role: "body", size: 7.6, color: COLORS.navy },
-        { text: "·", role: "body", size: 7.6, color: COLORS.muted },
-        { text: copy.vatNumberLabel, role: "strong", size: 7.3, color: COLORS.navy },
-        { text: model.vatRegistration, role: "body", size: 7.6, color: COLORS.navy },
-      ],
-      { rightX: RIGHT, y: 96, size: 7.6, color: COLORS.navy, gap: 3.2 },
-      ctx
-    );
-  } else {
-    drawText(
-      page,
-      `${copy.crNumberLabel} ${model.commercialRegistration} · ${copy.vatNumberLabel} ${model.vatRegistration}`,
-      { x: LEFT, y: 96, size: 7.0, color: COLORS.navy, role: "strong", align: "left" },
-      ctx
-    );
   }
 
   drawFittedText(
