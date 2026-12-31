@@ -18,7 +18,6 @@ function validForm(overrides = {}) {
     fullName: "Aisha Al Balushi",
     phone: "71500881",
     email: "aisha@example.com",
-    consent: true,
     language: "en",
     ...overrides,
   };

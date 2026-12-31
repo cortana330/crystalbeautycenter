@@ -39,7 +39,6 @@ test(
           status: "paid",
           sessionId: "sess_paid_browser_123",
           language,
-          consent: true,
           customer: { fullName: customerName, phone: "+96871500881", email: "aisha@example.com" },
           createdAt: "2026-12-31T08:00:00.000Z",
           updatedAt: "2026-12-31T08:12:34.000Z",
@@ -112,7 +111,6 @@ test(
             await page.fill("#deposit-name", "Aisha Al Balushi");
             await page.fill("#deposit-phone", "7150 0881");
             await page.fill("#deposit-email", "aisha@example.com");
-            await page.check("#deposit-consent");
           };
 
           /* 1. Initial desktop page: content, booking form, no session on load. */
@@ -130,17 +128,17 @@ test(
           assert.equal(await page.locator("select, textarea").count(), 0);
           assert.deepEqual(
             await page.locator("form input").evaluateAll((nodes) => nodes.map((node) => node.name).sort()),
-            ["consent", "email", "fullName", "phone"]
+            ["email", "fullName", "phone"]
           );
           for (const selector of [
             'input[name="fullName"]',
             'input[name="phone"]',
             'input[name="email"]',
-            'input[name="consent"]',
           ]) {
             assert.equal(await page.locator(selector).count(), 1, selector);
             assert.ok(await page.locator(selector).isVisible(), selector);
           }
+          assert.equal(await page.locator('input[name="consent"], input[type="checkbox"], .deposit-consent').count(), 0, "consent checkbox must be removed");
           assert.equal(await page.locator('input[name="branch"], input[name="service"], input[name="date"], input[name="time"], input[name="price"], input[name="amount"], input[type="hidden"]').count(), 0);
 
           const bodyText = await page.locator("body").textContent();
@@ -152,7 +150,6 @@ test(
             "We may contact you on WhatsApp about your booking.",
             "Email",
             "Your PDF invoice/receipt and booking updates will be sent to this email.",
-            "I agree to receive payment and booking updates from Crystal Beauty Center by email only.",
             "Pay 10 Deposit",
             "Crystal Beauty Center verifies your payment",
             "Receiving the deposit does not confirm your appointment",
@@ -173,6 +170,7 @@ test(
             "Send receipt on WhatsApp",
             "Share your WhatsApp number to receive your payment receipt on WhatsApp.",
             "I agree to receive payment and booking updates from Crystal Beauty Center via WhatsApp and email.",
+            "I agree to receive payment and booking updates from Crystal Beauty Center by email only.",
             "sends updates via WhatsApp or email.",
           ]) {
             assert.ok(!bodyText.includes(removed), `page must not mention: ${removed}`);
@@ -315,7 +313,9 @@ test(
           assert.equal(await page.locator("#deposit-name").getAttribute("aria-invalid"), "true");
           assert.equal(await page.locator("#deposit-name").evaluate((node) => node === document.activeElement), true);
           assert.equal((await page.locator("#deposit-name-error").textContent()).trim(), "Please enter your full name.");
-          assert.equal((await page.locator("#deposit-consent-error").textContent()).trim(), "Please agree to receive payment and booking updates by email only.");
+          assert.equal((await page.locator("#deposit-phone-error").textContent()).trim(), "Please enter your phone number.");
+          assert.equal((await page.locator("#deposit-email-error").textContent()).trim(), "Please enter your email address.");
+          assert.equal(await page.locator("#deposit-consent, #deposit-consent-error").count(), 0);
           await page.waitForTimeout(100);
           assert.equal(mock.requests.length, 0, "invalid form must not create a session");
 
@@ -323,7 +323,6 @@ test(
           await page.fill("#deposit-name", "Aisha Al Balushi");
           await page.fill("#deposit-phone", "+971 50 123 4567");
           await page.fill("#deposit-email", "aisha@example.com");
-          await page.check("#deposit-consent");
           await clickPay();
           await page.locator("#deposit-phone-error").waitFor({ state: "visible" });
           assert.equal(
@@ -384,7 +383,7 @@ test(
           assert.equal(upstream.body.metadata.customer_phone, "+96871500881");
           assert.equal(upstream.body.metadata.customer_email, "aisha@example.com");
           assert.equal(upstream.body.metadata.language, "en");
-          assert.equal(upstream.body.metadata.consent, "true");
+          assert.ok(!("consent" in upstream.body.metadata));
           assert.deepEqual(mock.checkoutRequests.map((request) => request.url), [
             "/checkout/pay/sess_browser_123?key=pk_test_public",
           ]);

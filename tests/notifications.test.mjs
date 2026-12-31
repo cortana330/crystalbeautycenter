@@ -21,7 +21,6 @@ function makeBooking(overrides = {}) {
     status: "paid",
     sessionId: "sess_verified_123",
     language: "en",
-    consent: true,
     customer: {
       fullName: "Aisha <Al> & Balushi",
       phone: "+96871500881",
@@ -88,7 +87,7 @@ test("customer email: English and Arabic content, escaping, and no receipt/appoi
   assert.ok(!/لا يؤكد الموعد/.test(ar.html));
 });
 
-test("salon email: operational English notification with customer details and email-only consent", () => {
+test("salon email: operational English notification with customer details and no consent line", () => {
   const mail = buildSalonEmail(makeBooking({ language: "ar" }));
   assert.match(mail.subject, /OMR 10 deposit received/);
   assert.match(mail.subject, /appointment NOT confirmed/);
@@ -101,7 +100,6 @@ test("salon email: operational English notification with customer details and em
     "+96871500881",
     "aisha@example.com",
     "Arabic (ar)",
-    "Consent to payment and booking updates by email: Yes",
     "sess_verified_123",
     "+968 9667 8580",
     "invoice and payment receipt (PDF) is attached",
@@ -111,6 +109,9 @@ test("salon email: operational English notification with customer details and em
   }
   assert.ok(!mail.text.includes("not a payment receipt"));
   assert.ok(!mail.text.includes("Consent to WhatsApp and email updates"));
+  assert.ok(!/Consent to payment and booking updates/i.test(mail.text));
+  assert.ok(!/Consent to payment and booking updates/i.test(mail.html));
+  assert.ok(!mail.text.includes("consent"));
   assert.match(mail.html, /<html lang="en" dir="ltr">/);
   assert.ok(mail.html.includes("Aisha &lt;Al&gt; &amp; Balushi"));
   assert.ok(!mail.html.includes("Aisha <Al>"));

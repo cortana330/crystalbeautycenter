@@ -84,7 +84,6 @@ function buildMetadata(reference, customer, language) {
     customer_phone: customer.phone,
     customer_email: customer.email,
     language,
-    consent: customer.consent ? "true" : "false",
   };
 }
 
@@ -121,7 +120,6 @@ function createPendingBooking(reference, customer, language) {
       email: customer.email,
     },
     language,
-    consent: true,
     amountBaisa: DEPOSIT_AMOUNT_BAISA,
     currency: "OMR",
     createdAt: now,

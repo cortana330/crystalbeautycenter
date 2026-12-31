@@ -475,11 +475,6 @@ html[dir="rtl"] .deposit-field__error {
   line-height: 1.7;
 }
 
-html[dir="rtl"] .deposit-consent label {
-  font-size: 0.92rem;
-  line-height: 1.8;
-}
-
 html[dir="rtl"] .deposit-step__title {
   font-size: 0.88rem;
   letter-spacing: 0;

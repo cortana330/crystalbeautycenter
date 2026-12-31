@@ -18,7 +18,6 @@ function makePaidBooking(overrides = {}) {
     status: "paid",
     sessionId: "sess_secret_should_never_appear",
     language: "en",
-    consent: true,
     customer: {
       fullName: "Aisha Sample",
       phone: "+96871500888",

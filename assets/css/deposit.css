@@ -234,33 +234,6 @@
   white-space: nowrap;
 }
 
-.deposit-consent {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-
-.deposit-consent input {
-  width: 19px;
-  height: 19px;
-  margin: 2px 0 0;
-  accent-color: var(--navy);
-  cursor: pointer;
-}
-
-.deposit-consent input:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
-
-.deposit-consent label {
-  color: var(--ink);
-  font-size: 0.86rem;
-  line-height: 1.6;
-  cursor: pointer;
-}
-
 .deposit-pay {
   width: 100%;
 }

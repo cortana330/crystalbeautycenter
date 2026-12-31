@@ -105,7 +105,6 @@ function verifyPaidSession(session, sessionId, booking) {
 function isValidBooking(booking, reference) {
   if (!booking || typeof booking !== "object" || Array.isArray(booking)) return false;
   if (booking.reference !== reference) return false;
-  if (booking.consent !== true) return false;
   if (!booking.customer || typeof booking.customer !== "object") return false;
   for (const field of ["fullName", "phone", "email"]) {
     if (typeof booking.customer[field] !== "string" || !booking.customer[field].trim()) {

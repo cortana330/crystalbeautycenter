@@ -70,14 +70,12 @@ function validateDepositForm(input) {
   const fullName = normalizeName(input.fullName);
   const phone = normalizePhone(input.phone);
   const email = normalizeEmail(input.email);
-  const consent = input.consent === true;
   const language = SUPPORTED_LANGUAGES.has(input.language) ? input.language : null;
 
   const errors = {};
   if (!fullName) errors.fullName = "fullName";
   if (!phone) errors.phone = "phone";
   if (!email) errors.email = "email";
-  if (!consent) errors.consent = "consent";
 
   if (Object.keys(errors).length > 0) {
     return { ok: false, errors };
@@ -91,7 +89,6 @@ function validateDepositForm(input) {
       fullName,
       phone,
       email: email.toLowerCase(),
-      consent: true,
       language,
     },
   };

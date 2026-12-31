@@ -29,15 +29,12 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
       /<input id="deposit-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32"[^>]* required aria-describedby="deposit-phone-hint deposit-phone-error">/,
       /<input id="deposit-email" name="email" type="email" autocomplete="email" maxlength="254"[^>]* required aria-describedby="deposit-email-hint deposit-email-error">/,
       /<p class="deposit-field__hint" id="deposit-email-hint">/,
-      /<input id="deposit-consent" name="consent" type="checkbox" required aria-describedby="deposit-consent-error">/,
       /<label for="deposit-name">/,
       /<label for="deposit-phone">/,
       /<label for="deposit-email">/,
-      /<label for="deposit-consent">/,
       /<p class="deposit-field__error" id="deposit-name-error" data-error-for="fullName" hidden><\/p>/,
       /<p class="deposit-field__error" id="deposit-phone-error" data-error-for="phone" hidden><\/p>/,
       /<p class="deposit-field__error" id="deposit-email-error" data-error-for="email" hidden><\/p>/,
-      /<p class="deposit-field__error" id="deposit-consent-error" data-error-for="consent" hidden><\/p>/,
       /data-deposit-status role="status" aria-live="polite"/,
       /<script src="\/assets\/js\/deposit\.js" defer><\/script>/,
       /href="https:\/\/wa\.me\/96896678580"/,
@@ -46,16 +43,27 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
     "form and accessibility markup"
   );
 
-  // Exactly the four customer fields; no branch, service, date, time or price inputs.
+  // Exactly the three customer fields; no consent checkbox, hidden input or price/service fields.
   for (const [label, html] of [
     ["EN", en],
     ["AR", ar],
   ]) {
     assert.equal((html.match(/<form\b/g) || []).length, 1, `${label} should have one form`);
-    assert.equal((html.match(/<input\b/g) || []).length, 4, `${label} should have four inputs`);
+    assert.equal((html.match(/<input\b/g) || []).length, 3, `${label} should have three inputs`);
     assert.equal((html.match(/<select\b/g) || []).length, 0, `${label} should have no select`);
     assert.equal((html.match(/<textarea\b/g) || []).length, 0, `${label} should have no textarea`);
-    for (const name of ["fullName", "phone", "email", "consent"]) {
+    for (const forbidden of [
+      'name="consent"',
+      'id="deposit-consent"',
+      'class="deposit-consent"',
+      'deposit-consent-error',
+      'type="checkbox"',
+      "I agree to receive payment and booking updates",
+      "أوافق على استلام تحديثات الدفع والحجز",
+    ]) {
+      assert.ok(!html.includes(forbidden), `${label} must not include consent UI: ${forbidden}`);
+    }
+    for (const name of ["fullName", "phone", "email"]) {
       assert.equal(
         (html.match(new RegExp(`name="${name}"`, "g")) || []).length,
         1,
@@ -95,6 +103,10 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
   assert.ok(ar.includes("قد نتواصل معك عبر واتساب بخصوص حجزك."));
   assert.ok(en.includes("Your PDF invoice/receipt and booking updates will be sent to this email."));
   assert.ok(ar.includes("ستُرسل فاتورة PDF وإيصال الدفع وتحديثات الحجز إلى هذا البريد الإلكتروني."));
+  assert.ok(!en.includes("I agree to receive payment and booking updates"));
+  assert.ok(!ar.includes("أوافق على استلام تحديثات الدفع والحجز"));
+  assert.ok(!en.includes("consent") && !ar.includes("consent"));
+  assert.ok(!en.includes("موافقة") && !ar.includes("موافقة"));
   assert.ok(!/Omani WhatsApp|WhatsApp phone/i.test(en));
   assert.ok(!/رقم الواتساب العماني|رقم واتساب عماني فقط/.test(ar));
   assert.ok(!/international number/i.test(en));
@@ -108,8 +120,6 @@ test("deposit pages: bilingual booking forms, no price/booking inputs, noindex a
     assert.ok(phoneInput.includes('dir="ltr"'), `${label} phone input should stay dir=ltr`);
     assert.ok(!phoneInput.includes("placeholder="), `${label} phone input should not have an example placeholder`);
   }
-  assert.ok(en.includes("I agree to receive payment and booking updates from Crystal Beauty Center by email only."));
-  assert.ok(ar.includes("أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر البريد الإلكتروني فقط."));
   assert.ok(en.includes("Receiving the deposit does not confirm your appointment"));
   assert.ok(ar.includes("استلام العربون لا يؤكد موعدك"));
   assert.ok(en.includes("Crystal Beauty Center verifies your payment"));
@@ -272,7 +282,7 @@ test("deposit pages: localized server-verified success screen, share actions and
   assert.ok(js.includes('showFlow("fallback")'));
 });
 
-test("deposit client script: localized validation, consent and safe API payload", () => {
+test("deposit client script: localized validation of name, phone and email with safe API payload", () => {
   const js = read("assets/js/deposit.js");
   const ar = read("ar/deposit.html");
   const en = read("deposit.html");
@@ -282,13 +292,11 @@ test("deposit client script: localized validation, consent and safe API payload"
     "Please enter your phone number.",
     "Please enter a valid phone number.",
     "Please enter a valid email address.",
-    "Please agree to receive payment and booking updates by email only.",
     "Please review the highlighted fields below.",
     "يرجى إدخال الاسم الكامل.",
     "يرجى إدخال رقم الهاتف.",
     "يرجى إدخال رقم هاتف صحيح.",
     "يرجى إدخال بريد إلكتروني صحيح.",
-    "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر البريد الإلكتروني فقط.",
     "يرجى مراجعة الحقول المحددة أدناه.",
   ]) {
     assert.ok(js.includes(expected), `deposit.js should include localized message: ${expected}`);
@@ -297,8 +305,12 @@ test("deposit client script: localized validation, consent and safe API payload"
     "WhatsApp number and email",
     "updates via WhatsApp and email",
     "واتساب والبريد الإلكتروني",
+    "consent",
+    "موافقة",
+    "checkbox",
+    "[name=\"consent\"]",
   ]) {
-    assert.ok(!js.includes(removed), `deposit.js must not promise: ${removed}`);
+    assert.ok(!js.includes(removed), `deposit.js must not include removed consent or WhatsApp copy: ${removed}`);
   }
   for (const expected of [
     "Confirming your payment…",
@@ -337,7 +349,8 @@ test("deposit client script: localized validation, consent and safe API payload"
   const bodyMatch = js.match(/body:\s*JSON\.stringify\(\{([\s\S]*?)\}\),/);
   assert.ok(bodyMatch, "deposit.js should serialize a JSON request body");
   const bodyKeys = [...bodyMatch[1].matchAll(/(\w+):/g)].map((match) => match[1]);
-  assert.deepEqual(bodyKeys.sort(), ["consent", "email", "fullName", "language", "phone"]);
+  assert.deepEqual(bodyKeys.sort(), ["email", "fullName", "language", "phone"]);
+  assert.ok(!/consent\s*:/.test(bodyMatch[1]));
 
   assert.ok(js.includes('"/api/create-deposit?lang=ar"'));
   assert.ok(js.includes('"/api/create-deposit"'));

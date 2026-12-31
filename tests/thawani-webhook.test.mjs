@@ -22,7 +22,6 @@ function validForm(overrides = {}) {
     fullName: "Aisha Al Balushi",
     phone: "71500881",
     email: "aisha@example.com",
-    consent: true,
     language: "en",
     ...overrides,
   };
@@ -396,6 +395,7 @@ test("webhook tolerates older booking records that still contain whatsapp notifi
     const booking = await seedBooking(services);
     const key = `deposit:booking:${booking.reference}`;
     const legacy = services.redis.getJson(key);
+    legacy.consent = true;
     legacy.notifications.whatsappSalon = { status: "pending", attempts: 0 };
     legacy.notifications.whatsappCustomer = { status: "failed", attempts: 3, lastError: "legacy_error" };
     services.redis.store.set(key, JSON.stringify(legacy));

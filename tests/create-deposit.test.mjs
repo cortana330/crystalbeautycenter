@@ -17,7 +17,6 @@ function validBody(overrides = {}) {
     fullName: "Aisha Al Balushi",
     phone: "71500881",
     email: "Aisha@Example.com",
-    consent: true,
     language: "en",
     ...overrides,
   };
@@ -49,6 +48,7 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
         service: "Facial",
         date: "2026-12-31",
         time: "10:00",
+        consent: false,
       },
       services
     );
@@ -98,7 +98,6 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
       customer_phone: "+96871500881",
       customer_email: "aisha@example.com",
       language: "en",
-      consent: "true",
     });
     assert.deepEqual(Object.keys(upstream.body).sort(), [
       "cancel_url",
@@ -109,6 +108,7 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
       "products",
       "success_url",
     ]);
+    assert.ok(!("consent" in upstream.body.metadata));
     assert.ok(!upstream.rawBody.includes("Al Khuwair"));
     assert.ok(!upstream.rawBody.includes("2026-12-31"));
 
@@ -118,7 +118,8 @@ test("creates a fixed OMR 10 session with customer metadata and a pending bookin
     assert.equal(stored.status, "pending");
     assert.equal(stored.sessionId, "sess_test_123");
     assert.equal(stored.language, "en");
-    assert.equal(stored.consent, true);
+    assert.ok(!("consent" in stored), "new booking records must not store consent");
+    assert.ok(!("consent" in stored.notifications), "notification flags must not include consent");
     assert.equal(stored.amountBaisa, 10000);
     assert.equal(stored.currency, "OMR");
     assert.deepEqual(stored.customer, {
@@ -300,9 +301,6 @@ test("rejects invalid form data with 400 and never creates a payment session", a
     { name: "Omani phone too short", body: validBody({ phone: "+968 7150 088" }) },
     { name: "bad email", body: validBody({ email: "not-an-email" }) },
     { name: "long email", body: validBody({ email: `${"a".repeat(250)}@example.com` }) },
-    { name: "consent false", body: validBody({ consent: false }) },
-    { name: "consent string", body: validBody({ consent: "true" }) },
-    { name: "consent missing", body: validBody({ consent: undefined }) },
     { name: "array body", body: [validBody()] },
     { name: "null body", body: null },
   ];

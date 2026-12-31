@@ -34,7 +34,6 @@
         phoneInvalid: "يرجى إدخال رقم هاتف صحيح.",
         emailRequired: "يرجى إدخال البريد الإلكتروني.",
         emailInvalid: "يرجى إدخال بريد إلكتروني صحيح.",
-        consentRequired: "يرجى الموافقة على استلام تحديثات الدفع والحجز عبر البريد الإلكتروني فقط.",
         cancelledNotice:
           "تم إلغاء الدفع ولم يتم خصم أي مبلغ عبر هذه الصفحة. يمكنك المحاولة مرة أخرى متى شئتِ.",
         verifyingTitle: "جارٍ تأكيد الدفع…",
@@ -66,7 +65,6 @@
         phoneInvalid: "Please enter a valid phone number.",
         emailRequired: "Please enter your email address.",
         emailInvalid: "Please enter a valid email address.",
-        consentRequired: "Please agree to receive payment and booking updates by email only.",
         cancelledNotice:
           "Payment was cancelled and no payment was taken through this page. You can try again whenever you're ready.",
         verifyingTitle: "Confirming your payment…",
@@ -144,7 +142,6 @@
     fullName: form.querySelector('[name="fullName"]'),
     phone: form.querySelector('[name="phone"]'),
     email: form.querySelector('[name="email"]'),
-    consent: form.querySelector('[name="consent"]'),
   };
 
   const setFieldError = (name, message) => {
@@ -196,17 +193,13 @@
         }
         return { value: trimmed };
       }
-      case "consent": {
-        if (!input || !input.checked) return { error: strings.consentRequired };
-        return { value: true };
-      }
       default:
         return {};
     }
   };
 
   const validateForm = () => {
-    const order = ["fullName", "phone", "email", "consent"];
+    const order = ["fullName", "phone", "email"];
     const values = {};
     let firstInvalid = null;
 
@@ -224,11 +217,10 @@
     return { values, firstInvalid };
   };
 
-  ["fullName", "phone", "email", "consent"].forEach((name) => {
+  ["fullName", "phone", "email"].forEach((name) => {
     const input = fields[name];
     if (!input) return;
-    const eventName = input.type === "checkbox" ? "change" : "input";
-    input.addEventListener(eventName, () => {
+    input.addEventListener("input", () => {
       setFieldError(name, "");
       if (status && status.dataset.tone === "error") setStatus("", "");
     });
@@ -602,7 +594,6 @@
           fullName: values.fullName,
           phone: values.phone,
           email: values.email,
-          consent: values.consent === true,
           language: isArabic ? "ar" : "en",
         }),
         credentials: "same-origin",

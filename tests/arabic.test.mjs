@@ -151,8 +151,10 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
   assert.ok(arDeposit.includes("استلام العربون لا يؤكد موعدك"));
   assert.ok(arDeposit.includes("تتحقق كريستال بيوتي سنتر من الدفع"));
   assert.ok(arDeposit.includes("ثم ترسل فاتورة PDF وتحديثات الحجز عبر البريد الإلكتروني"));
-  assert.ok(enDeposit.includes("by email only"));
-  assert.ok(arDeposit.includes("عبر البريد الإلكتروني فقط"));
+  assert.ok(!enDeposit.includes("by email only"));
+  assert.ok(!arDeposit.includes("عبر البريد الإلكتروني فقط"));
+  assert.ok(!enDeposit.includes("I agree to receive"));
+  assert.ok(!arDeposit.includes("أوافق على استلام"));
   for (const oldCopy of [
     "payment receipt on WhatsApp",
     "via WhatsApp and email",
@@ -167,12 +169,14 @@ test("Arabic pages: structure, SEO, CSP hash, 112 service names and static copy"
     );
   }
   for (const html of [enDeposit, arDeposit]) {
-    for (const field of ['name="fullName"', 'name="phone"', 'name="email"', 'name="consent"']) {
+    for (const field of ['name="fullName"', 'name="phone"', 'name="email"']) {
       assert.ok(html.includes(field), `deposit page should include ${field}`);
     }
-    for (const forbidden of ['name="branch"', 'name="service"', 'name="date"', 'name="time"', 'name="price"', 'name="amount"', 'type="hidden"']) {
+    for (const forbidden of ['name="consent"', 'id="deposit-consent"', 'class="deposit-consent"', 'deposit-consent-error', 'type="checkbox"', 'name="branch"', 'name="service"', 'name="date"', 'name="time"', 'name="price"', 'name="amount"', 'type="hidden"']) {
       assert.ok(!html.includes(forbidden), `deposit page must not include ${forbidden}`);
     }
+    assert.ok(!html.includes("I agree to receive payment and booking updates"), "English page must not show consent copy");
+    assert.ok(!html.includes("أوافق على استلام تحديثات الدفع والحجز"), "Arabic page must not show consent copy");
   }
   assert.ok(arDeposit.includes("كريستال بيوتي سنتر"));
   assert.ok(arDeposit.includes("ماهفا"));
@@ -206,7 +210,6 @@ test(
           status: "paid",
           sessionId: "sess_paid_ar_123",
           language: "ar",
-          consent: true,
           customer: { fullName: "عائشة البلوشي", phone: "+96871500881", email: "aisha@example.com" },
           createdAt: "2026-12-31T08:00:00.000Z",
           updatedAt: "2026-12-31T08:12:34.000Z",
@@ -359,8 +362,9 @@ test(
           assert.equal(await page.locator("select, textarea").count(), 0);
           assert.deepEqual(
             await page.locator("form input").evaluateAll((nodes) => nodes.map((node) => node.name).sort()),
-            ["consent", "email", "fullName", "phone"]
+            ["email", "fullName", "phone"]
           );
+          assert.equal(await page.locator('input[name="consent"], input[type="checkbox"], .deposit-consent').count(), 0, "consent checkbox must be removed");
           const depositText = await page.locator("body").innerText();
           for (const expected of [
             "لعميلات ماهفا",
@@ -372,7 +376,6 @@ test(
             "قد نتواصل معك عبر واتساب بخصوص حجزك.",
             "البريد الإلكتروني",
             "ستُرسل فاتورة PDF وإيصال الدفع وتحديثات الحجز إلى هذا البريد الإلكتروني.",
-            "أوافق على استلام تحديثات الدفع والحجز من كريستال بيوتي سنتر عبر البريد الإلكتروني فقط.",
             "ادفع مبلغ 10 مقدماً",
             "استلام العربون لا يؤكد موعدك",
             "تتحقق كريستال بيوتي سنتر من الدفع",
@@ -384,6 +387,7 @@ test(
             !/شاركي رقم واتساب الخاص بك لاستلام إيصال الدفع|عبر واتساب والبريد الإلكتروني|عبر واتساب أو البريد الإلكتروني/.test(depositText),
             "Arabic deposit page must not promise WhatsApp receipts or WhatsApp/email updates"
           );
+          assert.ok(!depositText.includes("أوافق على استلام تحديثات الدفع والحجز"), "Arabic deposit page must not show consent copy");
           assert.ok(!depositText.includes("ر.ع."), "Arabic deposit page must not use the legacy rial abbreviation");
           assert.ok(await page.locator('.omr-amount[aria-label="10 ريال عماني"]').count() >= 4, "Arabic page should label every OMR 10 amount accessibly");
           assert.equal(await page.locator(".deposit-amount__value .omr-symbol").count(), 1);
@@ -493,7 +497,6 @@ test(
           await page.fill("#deposit-name", "عائشة البلوشي");
           await page.fill("#deposit-phone", "7150 0881");
           await page.fill("#deposit-email", "aisha@example.com");
-          await page.check("#deposit-consent");
           await payButton.scrollIntoViewIfNeeded();
           const refreshedBox = await payButton.boundingBox();
           assert.ok(refreshedBox);
@@ -518,7 +521,7 @@ test(
           assert.equal(mock.requests[0].body.metadata.customer_phone, "+96871500881");
           assert.equal(mock.requests[0].body.metadata.customer_email, "aisha@example.com");
           assert.equal(mock.requests[0].body.metadata.language, "ar");
-          assert.equal(mock.requests[0].body.metadata.consent, "true");
+          assert.ok(!("consent" in mock.requests[0].body.metadata));
           assert.ok(mock.requests[0].body.products[0].name.length < 40);
           assert.deepEqual(apiRequests, [`${app.url}/api/create-deposit?lang=ar`]);
           const createdArabicReference = mock.requests[0].body.client_reference_id;

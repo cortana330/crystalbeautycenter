@@ -51,6 +51,7 @@ test("privacy pages: bilingual policy, deletion anchor, footer links and clean C
   assert.ok(en.includes("does not see or store your card details"));
   assert.ok(en.includes("do not sell"));
   assert.ok(en.includes("30 days"));
+  assert.ok(en.includes("send payment and booking updates, including your PDF invoice, to you by email"));
   assert.ok(en.includes('class="lang-switch" href="/ar/privacy" hreflang="ar" lang="ar"'));
   assert.ok(en.includes('href="/"'));
   assert.ok(en.includes('href="/privacy" aria-current="page"'));
@@ -61,9 +62,26 @@ test("privacy pages: bilingual policy, deletion anchor, footer links and clean C
   assert.ok(ar.includes(">حذف البيانات</h2>"));
   assert.ok(ar.includes("ثواني باي"));
   assert.ok(ar.includes("30 يوماً"));
+  assert.ok(ar.includes("إرسال تحديثات الدفع والحجز، بما فيها فاتورة PDF، إليك عبر البريد الإلكتروني"));
   assert.ok(ar.includes('class="lang-switch" href="/privacy" hreflang="en" lang="en"'));
   assert.ok(ar.includes('href="/ar/privacy" aria-current="page"'));
   assert.ok(ar.includes('href="/assets/css/rtl.css"'));
+
+  // No consent checkbox is collected, so the policies must not claim consent data is collected.
+  for (const removed of [
+    "your consent to receive",
+    "consent flag",
+    "consent record",
+    "withdraw your consent",
+    "withdraw consent",
+    "موافقتك على استلام",
+    "إشارة الموافقة",
+    "وسجل الموافقة",
+    "سحب موافقتك",
+    "سحبتِ موافقتك",
+  ]) {
+    assert.ok(!en.includes(removed) && !ar.includes(removed), `privacy policies must not claim consent collection: ${removed}`);
+  }
 
   // Footer links on the English and Arabic home and deposit pages.
   for (const [file, href] of [
